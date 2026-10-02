@@ -1,6 +1,11 @@
 # Takeover 联机模式（PvP）实施计划
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **执行状态（2026-10-02）：全部 10 个任务完成，单元 42/42 + E2E 6/6 全绿后合回 main。**
+> 实现与计划存在结构性差异：传输层为 server/protocol.js + client/（JOIN/READY/TICK/HASH/CHAT/MATCH_END 大写消息、4 位房码建房加入），
+> 客户端会话逻辑在注入桥接 net/bridge.js 的 TK.lockstep 中（非计划中的 net/client.js NetSession）；lockstep E2E 位于 tests/e2e/lockstep-determinism.mjs。
+> 详见 git log 与 README。
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** 两名玩家通过本地 Node 服务器实时对战同一 Takeover 关卡（lockstep 指令同步），自测全绿后交付。
 
@@ -47,7 +52,7 @@
 - Consumes: 无（首个任务）
 - Produces: `startServer({rootDir, port}) -> {httpServer, wss, port}`（named export，Task 3 复用）；静态服务根目录=项目根；WS 路径 `/ws`；echo 逻辑 Task 3 替换为路由器。
 
-- [ ] **Step 1: 建立 package.json 与依赖**
+- [x] **Step 1: 建立 package.json 与依赖**
 
 ```bash
 git checkout -b feature/multiplayer
@@ -63,7 +68,7 @@ printf 'node_modules/\n' >> .gitignore
 
 `.gitignore` 追加后应包含（原有三行保留）：`node_modules/`。`package-lock.json` 提交入库。
 
-- [ ] **Step 2: 写失败测试**
+- [x] **Step 2: 写失败测试**
 
 `tests/unit/server-static.test.mjs`：
 
@@ -97,12 +102,12 @@ test('websocket echoes json messages', async () => {
 });
 ```
 
-- [ ] **Step 3: 跑测试确认失败**
+- [x] **Step 3: 跑测试确认失败**
 
 Run: `node --test tests/unit/server-static.test.mjs`
 Expected: FAIL（`Cannot find module '../../server/server.js'`）
 
-- [ ] **Step 4: 最小实现**
+- [x] **Step 4: 最小实现**
 
 `server/server.js`：
 
@@ -147,7 +152,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
 }
 ```
 
-- [ ] **Step 5: 跑测试确认通过并提交**
+- [x] **Step 5: 跑测试确认通过并提交**
 
 Run: `node --test tests/unit/server-static.test.mjs` → PASS（2 tests）
 ```bash
@@ -167,7 +172,7 @@ git commit -m "feat(net): static game server with websocket scaffold"
 - Consumes: 无
 - Produces: `class RoomManager`：`join(lobbyId|null, conn) -> {lobbyId, error?}`；`conn = {id, name, send(msg), onClose(cb)}`；`setReady(connId, ready)`；`setLevel(connId, levelId)`；`chat(connId, text)`；`startIfReady(lobbyId)`；`levelOf(lobbyId)`。错误码：`ROOM_FULL`、`ROOM_NOT_FOUND`、`ALREADY_PLAYING`、`NOT_IN_ROOM`。`match_start` 载荷：`{type:'match_start', matchId, seed, levelId, players:[{playerId, team}], startInMs:3000}`。
 
-- [ ] **Step 1: 写失败测试**
+- [x] **Step 1: 写失败测试**
 
 `tests/unit/rooms.test.mjs`：
 
@@ -238,11 +243,11 @@ test('lobby_update broadcast on membership/ready change', () => {
 });
 ```
 
-- [ ] **Step 2: 跑测试确认失败**
+- [x] **Step 2: 跑测试确认失败**
 
 Run: `node --test tests/unit/rooms.test.mjs` → FAIL（模块不存在）
 
-- [ ] **Step 3: 实现 rooms.js**
+- [x] **Step 3: 实现 rooms.js**
 
 ```js
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -322,7 +327,7 @@ export class RoomManager {
 }
 ```
 
-- [ ] **Step 4: 跑测试确认通过并提交**
+- [x] **Step 4: 跑测试确认通过并提交**
 
 Run: `node --test tests/unit/rooms.test.mjs` → PASS
 ```bash
@@ -344,7 +349,7 @@ git commit -m "feat(net): room state machine with ready/start/disconnect"
 - Consumes: `RoomManager`（Task 2）
 - Produces: `validate(msg) -> string|null`（非法原因；两端共用规则，Task 4 客户端实现相同规则）；服务器路由行为：`join_lobby{lobbyId,displayName}`、`ready{ready}`、`set_level{levelId}`、`chat{text}`、`input{tick,seq,commands}`、`state_hash{tick,hash}`、`match_end{matchId,results}`、`ping{clientTime}`；`input`/`state_hash`/`chat` 仅对局中转发给对手。
 
-- [ ] **Step 1: 写失败测试**
+- [x] **Step 1: 写失败测试**
 
 `tests/unit/router.test.mjs`：
 
@@ -443,11 +448,11 @@ test('opponent disconnect during play sends opponent_left', async () => {
 });
 ```
 
-- [ ] **Step 2: 跑测试确认失败**
+- [x] **Step 2: 跑测试确认失败**
 
 Run: `node --test tests/unit/router.test.mjs` → FAIL（echo 行为不匹配）
 
-- [ ] **Step 3: 实现 proto.js + 路由**
+- [x] **Step 3: 实现 proto.js + 路由**
 
 `server/proto.js`：
 
@@ -505,7 +510,7 @@ export { ERR };
 
 `message.schema.json` 更新：以 Task 3 实现的消息形状重写该 JSON（join_lobby/lobby_update/ready/set_level/level_changed/chat/match_start/input/state_hash/match_end/opponent_left/ping/pong/error），删除未实现字段（snapshot/input_ack）。
 
-- [ ] **Step 4: 跑全部单元测试确认通过并提交**
+- [x] **Step 4: 跑全部单元测试确认通过并提交**
 
 Run: `npm test` → PASS（server-static + rooms + router）
 ```bash
@@ -530,7 +535,7 @@ git commit -m "feat(net): message validation and room routing replace echo"
   - `TKRng.mulberry32(seed) -> () => number`
   - `TKHash.fnv1a32(str) -> string`（8 位十六进制小写）
 
-- [ ] **Step 1: 写失败测试**
+- [x] **Step 1: 写失败测试**
 
 `tests/unit/client-libs.test.mjs`：
 
@@ -566,11 +571,11 @@ test('fnv1a32 stable vectors', () => {
 });
 ```
 
-- [ ] **Step 2: 跑测试确认失败**
+- [x] **Step 2: 跑测试确认失败**
 
 Run: `node --test tests/unit/client-libs.test.mjs` → FAIL（模块不存在）
 
-- [ ] **Step 3: 实现三个文件**
+- [x] **Step 3: 实现三个文件**
 
 `net/proto.js`：
 
@@ -637,7 +642,7 @@ Run: `node --test tests/unit/client-libs.test.mjs` → FAIL（模块不存在）
 })(typeof window !== 'undefined' ? window : globalThis);
 ```
 
-- [ ] **Step 4: 跑测试确认通过并提交**
+- [x] **Step 4: 跑测试确认通过并提交**
 
 Run: `node --test tests/unit/client-libs.test.mjs` → PASS
 ```bash
@@ -660,7 +665,7 @@ git commit -m "feat(net): client protocol codec, seeded prng, fnv1a hash"
   - 大厅 API：`join(displayName, lobbyId|null)`、`setReady(bool)`、`setLevel(id)`、`chat(text)`、`ping()`。
   - 对局 API：`beginMatch({seed, myTeam})`（内部 `rng=TKRng.mulberry32(seed)`，tick=0，清缓冲）；`enqueueCommand(cmd) -> {tick, seq}`（目标 tick=当前+2，自缓冲+出站）；`advance(dtSeconds) -> number`（累积真实时间，每 0.05s 一步、单帧至多 3 步；下一步指令未齐 → 0 并记录 `stallSince`；超过 10s 触发 `onEvent({kind:'opponent_gone'})` 一次）；`enterTick() -> {commands, tick}`（tick++，合并本地+远端该 tick 指令，按 `playerId,seq` 排序）；`random()`（=rng）；`feedRemoteInput(msg)`；`submitHash(tick, hash)` / `feedRemoteHash(msg)`（不匹配 → `desynced=true` + `onEvent({kind:'desync', tick})`，只触发一次）；`endMatch(result)`（发送 match_end，恢复初始态）；字段 `desynced`、`myTeam`、`tick`。
 
-- [ ] **Step 1: 写失败测试**
+- [x] **Step 1: 写失败测试**
 
 `tests/unit/netsession.test.mjs`：
 
@@ -761,11 +766,11 @@ test('lobby api sends wire messages; feed dispatches events; malformed dropped',
 
 （注：`playerId` 排序规则固定为字典序，双方服务器分配的 id 保证可比。）
 
-- [ ] **Step 2: 跑测试确认失败**
+- [x] **Step 2: 跑测试确认失败**
 
 Run: `node --test tests/unit/netsession.test.mjs` → FAIL
 
-- [ ] **Step 3: 实现 net/client.js**
+- [x] **Step 3: 实现 net/client.js**
 
 ```js
 (function (root) {
@@ -888,7 +893,7 @@ Run: `node --test tests/unit/netsession.test.mjs` → FAIL
 
 （实现时允许微调内部结构使测试全绿，但公共接口不得偏离本任务 Interfaces。）
 
-- [ ] **Step 4: 跑测试确认通过并提交**
+- [x] **Step 4: 跑测试确认通过并提交**
 
 Run: `node --test tests/unit/netsession.test.mjs` → PASS
 ```bash
@@ -910,7 +915,7 @@ git commit -m "feat(net): lockstep session with stall, desync, lobby api"
 - Consumes: `$hxClasses`（takeover.js IIFE 闭包内）、`GameApp.instance()`、`data_LevelInfo`、`level_SupplyBuildingType`
 - Produces: `window.TakeoverNet = { active, matchConfig, level, battleScr, applyingRemote, activate(cfg), applyCommand(cmd), finishMission(win), hooks, test }`；`activate({levelId, team, seed, startInMs})` 倒计时后调用 `GameApp.instance().CreateBattleScr(levelId)`；`hooks.onCommand(cmd)`（Task 7 桥接捕获时回调，供 session 接线）、`hooks.onMissionOver(win)`、`hooks.onBattleReady(level)`；`test.{startBattle(company0Level), nodeOwners(), playerRaceIdx()}`（仅探测用）。
 
-- [ ] **Step 1: 写注入工具的失败测试**
+- [x] **Step 1: 写注入工具的失败测试**
 
 `tests/unit/inject-bridge.test.mjs`：
 
@@ -943,11 +948,11 @@ test('injects bridge after ApplicationMain.main() with marker; idempotent', asyn
 });
 ```
 
-- [ ] **Step 2: 跑测试确认失败**
+- [x] **Step 2: 跑测试确认失败**
 
 Run: `node --test tests/unit/inject-bridge.test.mjs` → FAIL（工具不存在）
 
-- [ ] **Step 3: 实现 tools/inject-bridge.mjs**
+- [x] **Step 3: 实现 tools/inject-bridge.mjs**
 
 ```js
 import { promises as fs } from 'node:fs';
@@ -970,11 +975,11 @@ export async function injectBridge(takeoverPath, bridgePath = new URL('../../net
 if (process.argv[1] === import.meta.filename) injectBridge(process.argv[2] || 'takeover.js').then(ok => console.log(ok ? 'bridge injected' : 'already injected'));
 ```
 
-- [ ] **Step 4: 跑测试确认通过**
+- [x] **Step 4: 跑测试确认通过**
 
 Run: `node --test tests/unit/inject-bridge.test.mjs` → PASS
 
-- [ ] **Step 5: 验证联机关卡清单（敌方=1 的 company 0 关卡）**
+- [x] **Step 5: 验证联机关卡清单（敌方=1 的 company 0 关卡）**
 
 Run: `node -e "
 const src = require('fs').readFileSync('takeover.js','utf8');
@@ -988,7 +993,7 @@ for (let lvl = 0; lvl < 10; lvl++) {
 }"`
 Expected: 输出每关敌方数量。把 `敌方数 === 1` 的关卡号固化到 Task 9 的 `LEVELS` 常量（当前判断至少 0/1/2 满足；若更多则一并加入）。
 
-- [ ] **Step 6: 写 net/bridge.js v1 并注入**
+- [x] **Step 6: 写 net/bridge.js v1 并注入**
 
 `net/bridge.js`（此文件在 takeover.js 的 IIFE 作用域内执行，可直接引用 `$hxClasses`）：
 
@@ -1094,7 +1099,7 @@ TK.test.playerRaceIdx = function () { return TK.level.player().getRace()._hx_ind
 
 **实现者注意**：`initBattleBlock` 原实现第 112608-112630 行是权威参照——凡本桩与原实现分歧（如 `signalUpdatedLevelStatistic` 的 `$bind`、静态容器名），以能在浏览器跑通为准修正桩，不改原函数。`battle_c_`/`game_panel_c_` 若非静态可达，改为在 `ui_BattleScr` 构造后从实例侧（`this.m_image` 子容器）挂接，并在 E2E 中验证战斗画面真实渲染（canvas 像素非全黑 + `TK.level` 非空）。
 
-- [ ] **Step 7: 写 E2E（bridge-init）失败测试**
+- [x] **Step 7: 写 E2E（bridge-init）失败测试**
 
 `tests/e2e/bridge-init.mjs`：
 
@@ -1142,13 +1147,13 @@ for (const t of tests) {
 console.log('E2E ALL PASS');
 ```
 
-- [ ] **Step 8: 跑 E2E 确认失败→修正桥接→通过**
+- [x] **Step 8: 跑 E2E 确认失败→修正桥接→通过**
 
 Run: `node tests/e2e/bridge-init.mjs`
 Expected 首跑: FAIL（timeouts/attach 错误）→ 按"实现者注意"修 net/bridge.js → 重注入 → PASS。
 镜像验证（追加在同文件末尾、`PASS bridge-init` 之前）：开第二个 page 用 `team:1` 同样激活，断言 `team1.playerRaceIdx() === team0EnemyRace`（enemy race 取法：`page0.evaluate(() => window.TakeoverNet.level.m_def.enemyPlayers[0].getRace()._hx_index)`）。
 
-- [ ] **Step 9: 单机回归 E2E**
+- [x] **Step 9: 单机回归 E2E**
 
 `tests/e2e/regression-singleplayer.mjs`：
 
@@ -1181,7 +1186,7 @@ console.log('PASS regression-singleplayer');
 
 Run: `node tests/e2e/regression-singleplayer.mjs` → PASS
 
-- [ ] **Step 10: 提交**
+- [x] **Step 10: 提交**
 
 ```bash
 git add tools/inject-bridge.mjs net/bridge.js takeover.js tests/
@@ -1210,7 +1215,7 @@ git commit -m "feat(net): injected bridge v1 - net battle init, race mirror, loc
   - `resolveNode(level, nodeId)` → `level.getNodes().h[nodeId] || level.getNodes().getReserved(nodeId)`（描述→keyNode：`level.getKeyNodes().getObject(node.description)`）
   - `nodeIdOf(node)`（keyNode→字符串 id）：初始化时遍历 `getNodes()` 建 description→id 映射（节点 id 来自关卡解析器 `_marker` 名）
 
-- [ ] **Step 1: 写单元失败测试（映射与编码纯逻辑，Node 可跑）**
+- [x] **Step 1: 写单元失败测试（映射与编码纯逻辑，Node 可跑）**
 
 `tests/unit/commands.test.mjs`：
 
@@ -1261,11 +1266,11 @@ test('unknown node / missing defenders are no-ops, not throws', () => {
 });
 ```
 
-- [ ] **Step 2: 跑测试确认失败**
+- [x] **Step 2: 跑测试确认失败**
 
 Run: `node --test tests/unit/commands.test.mjs` → FAIL
 
-- [ ] **Step 3: 实现 net/commands.js**
+- [x] **Step 3: 实现 net/commands.js**
 
 ```js
 (function (root) {
@@ -1306,11 +1311,11 @@ Run: `node --test tests/unit/commands.test.mjs` → FAIL
 
 （浏览器中 `battle_ArmyStat` 等在 takeover.js IIFE 内——桥接 v2 把它们引用进 `window.__TK_GAME = { ArmyStat: battle_ArmyStat, SpellData: battle_spell_SpellData, MissionStats: battle_stat_MissionStats }`，`net/commands.js` 优先取 `root.__TK_GAME`。实现时统一：`const G = root.__TK_GAME || root;` 后用 `G.battle_ArmyStat`。）
 
-- [ ] **Step 4: 跑测试确认通过**
+- [x] **Step 4: 跑测试确认通过**
 
 Run: `node --test tests/unit/commands.test.mjs` → PASS
 
-- [ ] **Step 5: 桥接 v2 —— 捕获包装（追加到 net/bridge.js 末尾）**
+- [x] **Step 5: 桥接 v2 —— 捕获包装（追加到 net/bridge.js 末尾）**
 
 ```js
 // ---- patch 2: command capture / injection ----
@@ -1380,7 +1385,7 @@ TK.applyCommand = function (cmd) {
 
 重新注入：`node tools/inject-bridge.mjs takeover.js`（先 `git checkout takeover.js` 恢复未注入态再注入，保持幂等）。
 
-- [ ] **Step 6: 写 E2E 注入测试**
+- [x] **Step 6: 写 E2E 注入测试**
 
 `tests/e2e/command-inject.mjs`：复用 Task 6 的启动样板；激活 `team:0` 等 `onBattleReady`；然后：
 
@@ -1409,7 +1414,7 @@ await page.evaluate(() => window.TakeoverNet.applyCommand({ k: 'buy', unit: 'GUA
 
 Run: `node tests/e2e/command-inject.mjs` → 修至 PASS（`tests/e2e/run-all.mjs` 的 tests 数组加入 `'command-inject'`）。
 
-- [ ] **Step 7: 提交**
+- [x] **Step 7: 提交**
 
 ```bash
 git add net/commands.js net/bridge.js takeover.js tests/
@@ -1429,7 +1434,7 @@ git commit -m "feat(net): command capture wrappers and remote injection"
 - Consumes: `TKNet.NetSession`（Task 5）、`TKHash`/`TKRng`（Task 4）、`TKCmd`（Task 7）
 - Produces: `TK.session`（当前 NetSession，由 Task 9 lobby 建立）；桥接行为：联机时 `processScreen` 以 0.05s 定步长推进；`Math.random` 对局期间被替换；`TK.stateHash()`；`TK.desyncBanner(bool)`（显示/隐藏 DOM 横幅）。
 
-- [ ] **Step 1: 桥接 v3 追加（net/bridge.js 末尾）**
+- [x] **Step 1: 桥接 v3 追加（net/bridge.js 末尾）**
 
 ```js
 // ---- patch 3: fixed-tick driving + seeded rng + state hash ----
@@ -1487,14 +1492,14 @@ TK._disableRng = function () { Math.random = TK._origRandom; };
 
 （在 `TK._attachVisuals` 成功路径加 `TK._enableRng();`；在 `TK._onMissionOver` 与对局清理路径加 `TK._disableRng();`。）
 
-- [ ] **Step 2: 重新注入 + 单元回归**
+- [x] **Step 2: 重新注入 + 单元回归**
 
 ```bash
 git checkout takeover.js && node tools/inject-bridge.mjs takeover.js
 npm test    # 全部仍 PASS
 ```
 
-- [ ] **Step 3: 写双页确定性 E2E**
+- [x] **Step 3: 写双页确定性 E2E**
 
 `tests/e2e/lockstep-determinism.mjs`：两个 browser context 页面 A/B，各加载游戏；各自创建**同一个**本地假 session（不经真实网络，直接 `new TKNet.NetSession({send(){}, onEvent(){}})` + `beginMatch({seed:77, myTeam:0/1})`，挂 `TK.session`）；A 在 tick 5/15/25 通过 `session.enqueueCommand`（feedRemoteInput 到 B，B feedRemoteInput 到 A，双向桥接假网络）注入 `buy` 指令；运行 20 秒后断言：
 
@@ -1509,7 +1514,7 @@ assert.equal(await pageA.evaluate(() => window.TakeoverNet.session.desynced), fa
 
 Run: `node tests/e2e/lockstep-determinism.mjs` → 若哈希不一致：用 `TK.stateHashVerbose()`（临时导出 parts 数组）定位首个分歧子系统（节点 HP/小队数/资源），常见修复=确认两页 `Math.random` 都已被 seed PRNG 替换、`processScreen` 包装未被绕过。修至 PASS；加入 run-all。
 
-- [ ] **Step 4: 提交**
+- [x] **Step 4: 提交**
 
 ```bash
 git add net/bridge.js takeover.js tests/e2e/lockstep-determinism.mjs tests/e2e/run-all.mjs
@@ -1530,11 +1535,11 @@ git commit -m "feat(net): fixed-tick lockstep driving, seeded rng, desync hash"
 - Consumes: `TKNet.NetSession`、`TakeoverNet`（activate/hooks）、Task 6 Step 5 固化的 `LEVELS`
 - Produces: 大厅 UI：右下角“联机对战”按钮 → 面板（昵称、建房显示房间码、加入输入框、房主关卡下拉、双方 Ready、聊天、状态行、opponent_left/desync 弹窗）；`match_start` → `TakeoverNet.activate({levelId, team, seed, startInMs})`；`TK.session` 挂接与 `TakeoverNet.hooks`：`onCommand → session.enqueueCommand`；`onBattleReady` 无操作；`onEvent desync → TK.desyncBanner(true)`；`opponent_gone/opponent_left → 弹窗+复位大厅`；`onMissionOver(win) → session.endMatch + 结算弹窗`。
 
-- [ ] **Step 1: LEVELS 常量**
+- [x] **Step 1: LEVELS 常量**
 
 Task 6 Step 5 的输出固化（示例，以实测为准）：`const LEVELS = [{id:0,name:'帝国再临'},{id:1,name:'复仇'},{id:2,name:'进军大陆'}];`
 
-- [ ] **Step 2: 实现 net/lobby.js**
+- [x] **Step 2: 实现 net/lobby.js**
 
 ```js
 (function () {
@@ -1588,7 +1593,7 @@ Task 6 Step 5 的输出固化（示例，以实测为准）：`const LEVELS = [{
 
 `net/lobby.css`：深色面板、右下角固定、z-index 9999、按钮/列表基础样式（20 行内）。
 
-- [ ] **Step 3: index.html 修改**
+- [x] **Step 3: index.html 修改**
 
 `</body>` 之前：
 
@@ -1602,7 +1607,7 @@ Task 6 Step 5 的输出固化（示例，以实测为准）：`const LEVELS = [{
 <script src="net/lobby.js"></script>
 ```
 
-- [ ] **Step 4: 全流程 E2E**
+- [x] **Step 4: 全流程 E2E**
 
 `tests/e2e/lobby-full-flow.mjs`：真实服务器 + 两个 context：
 1. A 页点“联机对战”→输入昵称→建房 → 断言房间码显示；
@@ -1632,7 +1637,7 @@ git commit -m "feat(net): lobby ui wired to bridge, full join/ready/start flow"
 - Consumes: 全部前序
 - Produces: `TakeoverNet.test.finish(win)`（E2E 强制结算钩子：调 `TK._onMissionOver` 内部路径）；交付分支合并。
 
-- [ ] **Step 1: 结算测试钩子（net/bridge.js 追加）**
+- [x] **Step 1: 结算测试钩子（net/bridge.js 追加）**
 
 ```js
 TK.test.finish = function (win) {
@@ -1649,7 +1654,7 @@ TK._onMissionOverForce = function (win) {
 
 （`match_end` 的 `results` 由 lobby 的 `onMissionOver` 上报，A/B 各自上报自身胜负。）
 
-- [ ] **Step 2: 全链路 E2E**
+- [x] **Step 2: 全链路 E2E**
 
 `tests/e2e/pvp-match.mjs`：真实服务器 + 两页完整大厅流程（同 Task 9）；进战斗后脚本化对战 60 秒：每 3 秒随机一侧 `enqueueCommand`（从该侧 `TK._nodeIds` 中属于 player 的节点随机 `buy`；指令合法性不足金/兵时游戏自然忽略——不断言购买成功，只断言同步性）；期间断言：
 - 每隔 10 秒 `stateHash()` 两页相等（直接比较，双保险）；
@@ -1657,7 +1662,7 @@ TK._onMissionOverForce = function (win) {
 - 无 pageerror。
 60 秒后 `A.evaluate(() => TakeoverNet.test.finish(true))`、`B.evaluate(() => TakeoverNet.test.finish(false))` → 断言两页均收到 `match_end`（`session` 的 `onEvent` 记录），结果互补；desync 横幅未出现。加入 run-all。
 
-- [ ] **Step 3: 全量回归**
+- [x] **Step 3: 全量回归**
 
 ```bash
 node tools/inject-bridge.mjs takeover.js   # 确认已注入（幂等）
@@ -1665,7 +1670,7 @@ npm test && npm run test:e2e
 ```
 Expected: 单元全 PASS；E2E（bridge-init、regression-singleplayer、command-inject、lockstep-determinism、lobby-full-flow、pvp-match）全 PASS。
 
-- [ ] **Step 4: README 补充联机说明**
+- [x] **Step 4: README 补充联机说明**
 
 `README.md` 追加：
 
@@ -1680,7 +1685,7 @@ Expected: 单元全 PASS；E2E（bridge-init、regression-singleplayer、command
 架构：`server/`（Node 房间中转）+ `net/`（客户端协议/会话/大厅/桥接）+ takeover.js 尾部注入的桥接桩（`tools/inject-bridge.mjs` 生成）。
 ```
 
-- [ ] **Step 5: 合并交付**
+- [x] **Step 5: 合并交付**
 
 ```bash
 git add README.md net/bridge.js tests/e2e/pvp-match.mjs tests/e2e/run-all.mjs
