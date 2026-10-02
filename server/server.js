@@ -31,6 +31,16 @@ export function startServer({ rootDir, port = 8080 }) {
   const rooms = new Map();
   let roomCounter = 0;
 
+  const broadcastLobby = (room) => {
+    const payload = { type: 'LOBBY', code: room.code, state: room.started ? 'playing' : 'waiting',
+      levelId: room.levelId,
+      players: Array.from(room.clients.values()).map(c => ({ clientId: c.id, ready: !!c.ready })) };
+    room.clients.forEach((_, cid) => {
+      const target = Array.from(wss.clients).find(c => c.clientId === cid);
+      if (target && target.readyState === 1) target.send(JSON.stringify(payload));
+    });
+  };
+
   wss.on('connection', (ws) => {
     let clientId = null;
     let roomId = null;
@@ -44,13 +54,28 @@ export function startServer({ rootDir, port = 8080 }) {
 
         if (msg.type === 'JOIN') {
           clientId = msg.clientId;
-          let room = Array.from(rooms.values()).find(r => !r.started && r.clients.size < 2);
-          if (!room) {
-            roomId = `room-${roomCounter++}`;
-            room = createRoom(roomId, 'pvp');
-            rooms.set(roomId, room);
+          let room = null;
+          if (msg.roomCode) {
+            const code = String(msg.roomCode).toUpperCase().slice(0, 4);
+            room = Array.from(rooms.values()).find(r => r.code === code);
+            if (room && room.started) { ws.send(JSON.stringify({ type: 'ERROR', message: 'ALREADY_PLAYING' })); return; }
+            if (room && room.clients.size >= 2) { ws.send(JSON.stringify({ type: 'ERROR', message: 'ROOM_FULL' })); return; }
+            if (!room) {
+              roomId = `room-${roomCounter++}`;
+              room = createRoom(roomId, 'pvp', code);
+              rooms.set(roomId, room);
+            } else {
+              roomId = room.id;
+            }
           } else {
-            roomId = room.id;
+            room = Array.from(rooms.values()).find(r => !r.started && r.clients.size < 2);
+            if (!room) {
+              roomId = `room-${roomCounter++}`;
+              room = createRoom(roomId, 'pvp');
+              rooms.set(roomId, room);
+            } else {
+              roomId = room.id;
+            }
           }
           room.clients.set(clientId, { id: clientId, ready: false });
           ws.roomBroadcast = (payload) => {
@@ -61,6 +86,7 @@ export function startServer({ rootDir, port = 8080 }) {
           };
           ws.clientId = clientId;
           ws.send(JSON.stringify({ type: 'PLAYER_JOINED', clientId, playerCount: room.clients.size }));
+          broadcastLobby(room);
           return;
         }
 
@@ -71,6 +97,7 @@ export function startServer({ rootDir, port = 8080 }) {
         }
 
         handleMessage(room, msg, ws.roomBroadcast);
+        if (msg.type === 'READY') broadcastLobby(room);
       } catch (err) {
         ws.send(JSON.stringify({ type: 'ERROR', message: err.message }));
       }

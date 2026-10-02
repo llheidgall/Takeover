@@ -49,7 +49,12 @@ test('handleMessage READY increments count and starts when both ready', () => {
   handleMessage(room, { type: 'READY', clientId: 'c2', mode: 'pvp' }, msg => out.push(msg));
   assert.equal(room.readyCount, 2);
   assert.equal(room.started, true);
-  assert.deepEqual(out.at(-1), { type: 'GAME_START', seed: room.seed, clients: ['c1', 'c2'] });
+  const start = out.at(-1);
+  assert.equal(start.type, 'GAME_START');
+  assert.equal(start.seed, room.seed);
+  assert.equal(start.levelId, 0);
+  assert.equal(start.startInMs, 3000);
+  assert.deepEqual(start.clients, ['c1', 'c2']);
 });
 
 test('handleMessage TICK buffers actions', () => {

@@ -1,4 +1,4 @@
-const KNOWN_TYPES = ['JOIN', 'READY', 'TICK'];
+const KNOWN_TYPES = ['JOIN', 'READY', 'TICK', 'LEVEL', 'HASH', 'CHAT'];
 
 export function validateMessage(msg) {
   if (!msg || typeof msg !== 'object') throw new Error('not an object');
@@ -8,6 +8,10 @@ export function validateMessage(msg) {
   if (msg.clientId === undefined || msg.clientId === null) throw new Error('missing clientId');
   if (typeof msg.clientId !== 'string' || msg.clientId === '') throw new Error('clientId empty');
 
+  if (msg.type === 'JOIN') {
+    if (msg.roomCode !== undefined && (typeof msg.roomCode !== 'string' || msg.roomCode === ''))
+      throw new Error('roomCode must be a non-empty string');
+  }
   if (msg.type === 'READY') {
     if (!msg.mode) throw new Error('missing mode');
     if (!['pvp', 'coop'].includes(msg.mode)) throw new Error('invalid mode');
@@ -15,12 +19,24 @@ export function validateMessage(msg) {
   if (msg.type === 'TICK') {
     if (typeof msg.frame !== 'number' || msg.frame < 0) throw new Error('frame negative');
   }
+  if (msg.type === 'LEVEL') {
+    if (!Number.isInteger(msg.levelId) || msg.levelId < 0) throw new Error('levelId must be a non-negative integer');
+  }
+  if (msg.type === 'HASH') {
+    if (typeof msg.frame !== 'number' || msg.frame < 0) throw new Error('frame negative');
+    if (typeof msg.hash !== 'string' || msg.hash === '') throw new Error('hash must be a non-empty string');
+  }
+  if (msg.type === 'CHAT') {
+    if (typeof msg.text !== 'string' || msg.text === '') throw new Error('text must be a non-empty string');
+  }
 }
 
-export function createRoom(id, mode) {
+export function createRoom(id, mode, code = null) {
   return {
     id,
+    code,
     mode,
+    levelId: 0,
     clients: new Map(),
     readyCount: 0,
     started: false,
@@ -42,7 +58,8 @@ export function handleMessage(room, msg, broadcast) {
       room.readyCount++;
       if (room.readyCount === room.clients.size && room.clients.size === 2) {
         room.started = true;
-        broadcast({ type: 'GAME_START', seed: room.seed, clients: Array.from(room.clients.keys()) });
+        broadcast({ type: 'GAME_START', seed: room.seed, levelId: room.levelId, startInMs: 3000,
+          clients: Array.from(room.clients.keys()) });
       }
     }
   }
@@ -61,5 +78,21 @@ export function handleMessage(room, msg, broadcast) {
       broadcast({ type: 'TICK_BATCH', frame: msg.frame, actions: batch });
       room.tickBuffer.delete(msg.frame);
     }
+  }
+
+  if (msg.type === 'LEVEL' && !room.started) {
+    const host = room.clients.keys().next().value;   // join order: first client is the host
+    if (msg.clientId === host) {
+      room.levelId = msg.levelId;
+      broadcast({ type: 'LEVEL_SET', levelId: room.levelId });
+    }
+  }
+
+  if (msg.type === 'HASH' && room.started) {
+    broadcast({ type: 'HASH', clientId: msg.clientId, frame: msg.frame, hash: msg.hash });
+  }
+
+  if (msg.type === 'CHAT') {
+    broadcast({ type: 'CHAT', clientId: msg.clientId, text: String(msg.text).slice(0, 200) });
   }
 }
