@@ -214,20 +214,31 @@ TK._fnv1a = function (s) {
   return (h >>> 0).toString(16);
 };
 
-TK.stateHash = function () {
-  var parts = [];
+// Mirror-invariant state digest: every part is labeled by an identity that is
+// the same on both clients (a combatant's race/description, a node's id), and
+// parts are sorted — so mirrored clients (team 0 vs team 1) hash identically.
+TK.stateHashParts = function () {
+  var nodes = [];
   var it = TK.level.getKeyNodes().getStorageIterator();
   while (it.hasNext()) {
     var kn = it.next();
-    parts.push(kn.getHP() + ':' + TK.descKey(kn.owner));
+    nodes.push(kn.getHP() + ':' + TK.descKey(kn.owner));
   }
+  nodes.sort();
   var sq = 0, sit = TK.level.getSquadsIterator();
   while (sit.hasNext()) { sq++; sit.next(); }
-  var p = TK.level.player(), e = TK.level.m_def.enemyPlayers[0];
-  parts.push('sq' + sq,
-    'g' + Math.round(p.getGold()), 'm' + Math.round(p.getMana()),
-    'G' + Math.round(e.getGold()), 'M' + Math.round(e.getMana()));
-  return TK._fnv1a(parts.join('|'));
+  var res = [];
+  [TK.level.player(), TK.level.m_def.enemyPlayers[0]].forEach(function (c) {
+    var race = '';
+    try { race = c.getRace()._hx_index + '#'; } catch (e) { }
+    res.push(race + TK.descKey(c.description) + '|' + Math.round(c.getGold()) + '/' + Math.round(c.getMana()));
+  });
+  res.sort();
+  return nodes.concat(['sq' + sq], res);
+};
+
+TK.stateHash = function () {
+  return TK._fnv1a(TK.stateHashParts().join('|'));
 };
 
 TK.lockstep = {
