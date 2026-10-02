@@ -22,6 +22,17 @@ test('validateMessage accepts new lobby message types', () => {
   assert.doesNotThrow(() => validateMessage({ type: 'CHAT', clientId: 'c1', text: 'hi' }));
   assert.throws(() => validateMessage({ type: 'CHAT', clientId: 'c1', text: '' }), /text/);
   assert.doesNotThrow(() => validateMessage({ type: 'JOIN', clientId: 'c1', roomCode: 'AB2Z' }));
+  assert.doesNotThrow(() => validateMessage({ type: 'MATCH_END', clientId: 'c1', result: 'win' }));
+  assert.throws(() => validateMessage({ type: 'MATCH_END', clientId: 'c1', result: 'nope' }), /result/);
+  assert.throws(() => validateMessage({ type: 'MATCH_END', clientId: 'c1' }), /result/);
+});
+
+test('MATCH_END is relayed once both sides reported or immediately', () => {
+  const room = room2();
+  room.started = true;
+  const out = [];
+  handleMessage(room, { type: 'MATCH_END', clientId: 'c1', result: 'win' }, m => out.push(m));
+  assert.deepEqual(out, [{ type: 'MATCH_END', clientId: 'c1', result: 'win' }]);
 });
 
 test('createRoom stores code and default level', () => {

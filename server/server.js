@@ -34,7 +34,7 @@ export function startServer({ rootDir, port = 8080 }) {
   const broadcastLobby = (room) => {
     const payload = { type: 'LOBBY', code: room.code, state: room.started ? 'playing' : 'waiting',
       levelId: room.levelId,
-      players: Array.from(room.clients.values()).map(c => ({ clientId: c.id, ready: !!c.ready })) };
+      players: Array.from(room.clients.values()).map(c => ({ clientId: c.id, name: c.name || '', ready: !!c.ready })) };
     room.clients.forEach((_, cid) => {
       const target = Array.from(wss.clients).find(c => c.clientId === cid);
       if (target && target.readyState === 1) target.send(JSON.stringify(payload));
@@ -77,7 +77,7 @@ export function startServer({ rootDir, port = 8080 }) {
               roomId = room.id;
             }
           }
-          room.clients.set(clientId, { id: clientId, ready: false });
+          room.clients.set(clientId, { id: clientId, ready: false, name: String(msg.name || '').slice(0, 12) });
           ws.roomBroadcast = (payload) => {
             room.clients.forEach((_, cid) => {
               const target = Array.from(wss.clients).find(c => c.clientId === cid);

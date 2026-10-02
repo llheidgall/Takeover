@@ -1,4 +1,4 @@
-const KNOWN_TYPES = ['JOIN', 'READY', 'TICK', 'LEVEL', 'HASH', 'CHAT'];
+const KNOWN_TYPES = ['JOIN', 'READY', 'TICK', 'LEVEL', 'HASH', 'CHAT', 'MATCH_END'];
 
 export function validateMessage(msg) {
   if (!msg || typeof msg !== 'object') throw new Error('not an object');
@@ -28,6 +28,9 @@ export function validateMessage(msg) {
   }
   if (msg.type === 'CHAT') {
     if (typeof msg.text !== 'string' || msg.text === '') throw new Error('text must be a non-empty string');
+  }
+  if (msg.type === 'MATCH_END') {
+    if (!['win', 'lose'].includes(msg.result)) throw new Error('result must be win or lose');
   }
 }
 
@@ -94,5 +97,9 @@ export function handleMessage(room, msg, broadcast) {
 
   if (msg.type === 'CHAT') {
     broadcast({ type: 'CHAT', clientId: msg.clientId, text: String(msg.text).slice(0, 200) });
+  }
+
+  if (msg.type === 'MATCH_END' && room.started) {
+    broadcast({ type: 'MATCH_END', clientId: msg.clientId, result: msg.result });
   }
 }

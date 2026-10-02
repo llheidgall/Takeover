@@ -1,0 +1,214 @@
+// Takeover 联机大厅 —— DOM 覆盖层：建房/加入/准备/选关/聊天/结算。
+// 传输层用 client/multiplayer-client.js（JOIN/READY/LEVEL/HASH/CHAT/TICK...），
+// 对局同步逻辑在 takeover.js 注入的 window.TakeoverNet.lockstep 中。
+(function () {
+  const LEVELS = [
+    { id: 0, name: '帝国再临' },
+    { id: 1, name: '复仇' },
+    { id: 2, name: '进军大陆' },
+  ];
+  const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const genCode = () => Array.from({ length: 4 }, () => CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]).join('');
+
+  let ws = null;
+  let clientId = null;
+  let myName = null;
+  let roomCode = null;
+  let isHost = false;
+  let ui = {};
+
+  function connect() {
+    if (ws && ws.readyState === 1) return;
+    const proto = location.protocol === 'https:' ? 'wss://' : 'ws://';
+    ws = new WebSocket(proto + location.host + '/ws');
+    ws.addEventListener('message', e => handleServerMessage(JSON.parse(e.data)));
+    ws.addEventListener('close', () => {
+      if (window.TakeoverNet && window.TakeoverNet.lockstep.inMatch) {
+        alert('网络断开，对局结束');
+        location.reload();
+      }
+    });
+  }
+
+  function send(msg) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(msg)); }
+
+  function handleServerMessage(msg) {
+    switch (msg.type) {
+      case 'PLAYER_JOINED':
+        status('');
+        break;
+      case 'LOBBY':
+        roomCode = msg.code;
+        renderPlayers(msg.players, msg.state);
+        break;
+      case 'LEVEL_SET':
+        if (ui.levelSel) ui.levelSel.value = String(msg.levelId);
+        break;
+      case 'CHAT':
+        if (ui.chatLog) {
+          const line = document.createElement('div');
+          line.textContent = (msg.clientId === clientId ? '我' : msg.clientId) + ': ' + msg.text;
+          ui.chatLog.appendChild(line);
+          ui.chatLog.scrollTop = ui.chatLog.scrollHeight;
+        }
+        break;
+      case 'ERROR':
+        status('错误: ' + msg.message);
+        break;
+      case 'GAME_START':
+        startMatch(msg);
+        break;
+      case 'TICK_BATCH':
+        if (window.TakeoverNet) TakeoverNet.lockstep.setBatch(msg.frame, msg.actions);
+        break;
+      case 'HASH':
+        if (window.TakeoverNet) TakeoverNet.lockstep.onRemoteHash(msg.frame, msg.hash);
+        break;
+      case 'MATCH_END':
+        showResult(msg.clientId === clientId ? msg.result : (msg.result === 'win' ? 'lose' : 'win'));
+        break;
+      case 'PLAYER_LEFT':
+        if (window.TakeoverNet && TakeoverNet.lockstep.inMatch) {
+          alert('对手已离开，对局结束');
+          location.reload();
+        }
+        break;
+    }
+  }
+
+  function startMatch(msg) {
+    const TK = window.TakeoverNet;
+    if (!TK) { status('游戏桥接未就绪'); return; }
+    hidePanel();
+    const team = msg.clients.indexOf(clientId);
+    TK.lockstep.start(msg.seed, clientId);
+    TK.lockstep.onSendTick = (frame, actions) => send({ type: 'TICK', clientId, frame, actions });
+    TK.lockstep.onSendHash = (frame, hash) => send({ type: 'HASH', clientId, frame, hash });
+    TK.hooks.onMissionOver = (win) => {
+      send({ type: 'MATCH_END', clientId, result: win ? 'win' : 'lose' });
+    };
+    TK.activate({ levelId: msg.levelId, team, seed: msg.seed, startInMs: msg.startInMs || 3000 });
+  }
+
+  function showResult(result) {
+    let el = document.getElementById('tk-result');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'tk-result';
+      el.innerHTML = '<div class="tk-result-box"><span class="tk-result-text"></span><div class="tk-result-sub">点击任意处返回游戏</div></div>';
+      document.body.appendChild(el);
+      el.addEventListener('click', () => { el.style.display = 'none'; });
+    }
+    el.querySelector('.tk-result-text').textContent = result === 'win' ? '胜利！' : '失败…';
+    el.querySelector('.tk-result-box').className = 'tk-result-box ' + (result === 'win' ? 'tk-win' : 'tk-lose');
+    el.style.display = 'flex';
+  }
+
+  // ---------- UI ----------
+  function status(text) { if (ui.status) ui.status.textContent = text; }
+
+  function renderPlayers(players, state) {
+    if (!ui.players) return;
+    ui.players.innerHTML = '';
+    players.forEach((p, i) => {
+      const li = document.createElement('li');
+      if (p.ready) li.className = 'tk-ready';
+      li.textContent = (p.clientId === clientId ? '★ ' : '') + (p.name || ('玩家' + (i + 1))) +
+        (i === 0 ? '（房主）' : '') + (p.ready ? '  已准备' : '  未准备');
+      ui.players.appendChild(li);
+    });
+    isHost = players.length > 0 && players[0].clientId === clientId;
+    if (ui.levelSel) ui.levelSel.disabled = !isHost;
+    if (ui.codeSpan) ui.codeSpan.textContent = roomCode || '自动匹配';
+    if (state === 'playing') hidePanel();
+  }
+
+  function hidePanel() {
+    if (ui.panel) ui.panel.classList.remove('tk-open');
+  }
+
+  function buildUI() {
+    const root = document.createElement('div');
+    root.id = 'tk-lobby';
+    root.innerHTML = `
+      <button class="tk-open-btn">联机对战</button>
+      <div class="tk-panel">
+        <h3>联机对战</h3>
+        <input class="tk-name" maxlength="12" placeholder="昵称">
+        <div>
+          <button class="tk-create">创建房间</button>
+          <input class="tk-join-code" maxlength="4" placeholder="房间码" style="width:64px;display:inline-block">
+          <button class="tk-join tk-ghost">加入</button>
+        </div>
+        <div>房间码: <span class="tk-code">----</span></div>
+        <select class="tk-level">${LEVELS.map(l => `<option value="${l.id}">${l.id}. ${l.name}</option>`).join('')}</select>
+        <ul class="tk-players"></ul>
+        <button class="tk-ready-btn">准备</button>
+        <button class="tk-leave tk-ghost">退出</button>
+        <div class="tk-chat"></div>
+        <input class="tk-chat-in" maxlength="200" placeholder="聊天…">
+        <div class="tk-status"></div>
+      </div>`;
+    document.body.appendChild(root);
+
+    ui = {
+      panel: root.querySelector('.tk-panel'),
+      name: root.querySelector('.tk-name'),
+      codeSpan: root.querySelector('.tk-code'),
+      joinCode: root.querySelector('.tk-join-code'),
+      levelSel: root.querySelector('.tk-level'),
+      players: root.querySelector('.tk-players'),
+      chatLog: root.querySelector('.tk-chat'),
+      chatIn: root.querySelector('.tk-chat-in'),
+      status: root.querySelector('.tk-status'),
+    };
+    ui.name.value = '玩家' + Math.floor(100 + Math.random() * 900);
+
+    root.querySelector('.tk-open-btn').onclick = () => {
+      ui.panel.classList.toggle('tk-open');
+      connect();
+    };
+
+    root.querySelector('.tk-create').onclick = () => {
+      myName = ui.name.value.trim() || '玩家';
+      const code = genCode();
+      connect();
+      const go = () => send({ type: 'JOIN', clientId, roomCode: code, name: myName });
+      if (ws.readyState === 0) ws.addEventListener('open', go, { once: true }); else go();
+      status('创建房间中…');
+    };
+
+    root.querySelector('.tk-join').onclick = () => {
+      const code = ui.joinCode.value.trim().toUpperCase();
+      if (!/^[A-Z0-9]{4}$/.test(code)) { status('请输入 4 位房间码'); return; }
+      myName = ui.name.value.trim() || '玩家';
+      connect();
+      const go = () => send({ type: 'JOIN', clientId, roomCode: code, name: myName });
+      if (ws.readyState === 0) ws.addEventListener('open', go, { once: true }); else go();
+      status('加入房间中…');
+    };
+
+    ui.levelSel.onchange = () => send({ type: 'LEVEL', clientId, levelId: +ui.levelSel.value });
+
+    root.querySelector('.tk-ready-btn').onclick = (e) => {
+      send({ type: 'READY', clientId, mode: 'pvp' });
+      e.target.disabled = true;
+      e.target.textContent = '已准备，等待对方…';
+    };
+
+    root.querySelector('.tk-leave').onclick = () => { if (ws) ws.close(); hidePanel(); };
+
+    ui.chatIn.onkeydown = (e) => {
+      if (e.key === 'Enter' && ui.chatIn.value.trim()) {
+        send({ type: 'CHAT', clientId, text: ui.chatIn.value.trim() });
+        ui.chatIn.value = '';
+      }
+    };
+  }
+
+  // 每个页面实例一个稳定的 clientId，JOIN 后服务器回 PLAYER_JOINED 确认
+  clientId = 'p' + Math.random().toString(36).slice(2, 10);
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', buildUI);
+  else buildUI();
+})();
