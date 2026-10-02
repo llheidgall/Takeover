@@ -118123,12 +118123,16 @@ TK.lockstep.onFrame = function (realDt) {       // returns steps executed (0 = s
 
 TK._execFrame = function (frame, batch) {
   var L = TK.lockstep;
-  var ids = Object.keys(batch).sort();
-  for (var i = 0; i < ids.length; i++) {
-    var side = ids[i] === L.myId ? 'local' : 'remote';
-    var acts = batch[ids[i]] || [];
-    for (var j = 0; j < acts.length; j++) window.TKCmd.apply(TK.level, acts[j], side);
-  }
+  // replaying a batched command must not re-enter the capture wrappers
+  TK.applyingRemote = true;
+  try {
+    var ids = Object.keys(batch).sort();
+    for (var i = 0; i < ids.length; i++) {
+      var side = ids[i] === L.myId ? 'local' : 'remote';
+      var acts = batch[ids[i]] || [];
+      for (var j = 0; j < acts.length; j++) window.TKCmd.apply(TK.level, acts[j], side);
+    }
+  } finally { TK.applyingRemote = false; }
   TK._origProcessScreen.call(TK.battleScr, TK_TICK);
   L.frame = frame;
   if (frame % TK_HASH_EVERY === 0) {
@@ -118187,6 +118191,8 @@ TK.test.step = function (mineActions, theirActions) {
 };
 
 } catch (e) { console.warn('[TakeoverNet] bridge disabled:', e); } })();
+
+
 
 
 
