@@ -4,6 +4,7 @@ import { injectBridge, BRIDGE_MARKER } from '../../tools/inject-bridge.mjs';
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 async function tmpCopy() {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'tk-'));
@@ -59,7 +60,7 @@ test('throws when anchor missing', async () => {
 });
 
 test('bridge source file exists and exposes TakeoverNet', async () => {
-  const bridgePath = new URL('../../net/bridge.js', import.meta.url).pathname;
+  const bridgePath = fileURLToPath(new URL('../../net/bridge.js', import.meta.url));
   const src = await fs.readFile(bridgePath, 'utf8');
   assert.match(src, /window\.TakeoverNet/);
   assert.match(src, /activate/);

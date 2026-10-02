@@ -1,8 +1,9 @@
 import { startServer } from '../../server/server.js';
 import assert from 'node:assert';
 import { openPage, startBattle } from './helpers.mjs';
+import { fileURLToPath } from 'node:url';
 
-const root = new URL('../..', import.meta.url).pathname;
+const root = fileURLToPath(new URL('../..', import.meta.url));
 const srv = await startServer({ rootDir: root, port: 0 });
 const browser = await (await import('playwright')).chromium.launch();
 const { page, errors } = await openPage(browser, srv.port);

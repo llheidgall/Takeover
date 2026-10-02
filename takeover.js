@@ -117970,6 +117970,11 @@ TK._wireCapture = function () {
     proto[name] = function () {
       var args = Array.prototype.slice.call(arguments);
       var cmd = (!TK.applyingRemote && TK.active && TK.level) ? encode(args) : null;
+      if (cmd && TK.lockstep.inMatch) {
+        // lockstep mode: defer local commands to the next frame batch for determinism
+        TK.lockstep.pendingLocal.push(cmd);
+        return;
+      }
       var r = orig.apply(this, args);
       if (cmd && TK.hooks.onCommand) TK.hooks.onCommand(cmd);
       return r;
@@ -118013,7 +118018,166 @@ TK.applyCommand = function (cmd) {
   finally { TK.applyingRemote = false; }
 };
 
+// ---- patch 3: fixed-tick lockstep driving + seeded rng + state hash ----
+var TK_TICK = 0.05, TK_HASH_EVERY = 40;
+
+TK._mulberry32 = function (a) {
+  return function () {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    var t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+};
+TK._fnv1a = function (s) {
+  var h = 0x811c9dc5;
+  for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+  return (h >>> 0).toString(16);
+};
+
+TK.stateHash = function () {
+  var parts = [];
+  var it = TK.level.getKeyNodes().getStorageIterator();
+  while (it.hasNext()) {
+    var kn = it.next();
+    parts.push(kn.getHP() + ':' + TK.descKey(kn.owner));
+  }
+  var sq = 0, sit = TK.level.getSquadsIterator();
+  while (sit.hasNext()) { sq++; sit.next(); }
+  var p = TK.level.player(), e = TK.level.m_def.enemyPlayers[0];
+  parts.push('sq' + sq,
+    'g' + Math.round(p.getGold()), 'm' + Math.round(p.getMana()),
+    'G' + Math.round(e.getGold()), 'M' + Math.round(e.getMana()));
+  return TK._fnv1a(parts.join('|'));
+};
+
+TK.lockstep = {
+  inMatch: false, frame: 0, acc: 0,
+  pendingLocal: [], sentForFrame: -1,
+  batches: new Map(),
+  myId: 'A', desynced: false, stallSince: null,
+  hashes: new Map(), remoteHashes: new Map(),
+  onSendTick: null, onSendHash: null,
+};
+
+TK.lockstep.start = function (seed, myId) {
+  var L = TK.lockstep;
+  L.inMatch = true; L.frame = 0; L.acc = 0;
+  L.pendingLocal = []; L.sentForFrame = -1; L.batches = new Map();
+  L.myId = myId; L.desynced = false; L.stallSince = null;
+  L.hashes = new Map(); L.remoteHashes = new Map();
+  L.rng = TK._mulberry32(seed);
+  if (!TK._origRandom) TK._origRandom = Math.random;
+  Math.random = function () { return L.rng(); };
+};
+
+TK.lockstep.stop = function () {
+  TK.lockstep.inMatch = false;
+  if (TK._origRandom) Math.random = TK._origRandom;
+};
+
+TK.lockstep.setBatch = function (frame, actionsByClient) {
+  TK.lockstep.batches.set(frame, actionsByClient);
+};
+
+TK.lockstep.onRemoteHash = function (frame, hash) {
+  var L = TK.lockstep;
+  L.remoteHashes.set(frame, hash);
+  var mine = L.hashes.get(frame);
+  if (mine !== undefined && mine !== hash && !L.desynced) {
+    L.desynced = true;
+    TK.desyncBanner(true);
+  }
+};
+
+TK.lockstep.onFrame = function (realDt) {       // returns steps executed (0 = stalled)
+  var L = TK.lockstep;
+  if (!L.inMatch) return null;
+  L.acc += Math.min(realDt, 0.25);
+  var steps = 0;
+  while (L.acc >= TK_TICK && steps < 3) {
+    var next = L.frame + 1;
+    if (L.sentForFrame < next) {
+      L.sentForFrame = next;
+      if (L.onSendTick) L.onSendTick(next, L.pendingLocal);
+      L.pendingLocal = [];
+    }
+    var batch = L.batches.get(next);
+    if (!batch) break;                          // waiting for opponent's tick — freeze
+    L.acc -= TK_TICK; steps++;
+    TK._execFrame(next, batch);
+  }
+  return steps;
+};
+
+TK._execFrame = function (frame, batch) {
+  var L = TK.lockstep;
+  var ids = Object.keys(batch).sort();
+  for (var i = 0; i < ids.length; i++) {
+    var side = ids[i] === L.myId ? 'local' : 'remote';
+    var acts = batch[ids[i]] || [];
+    for (var j = 0; j < acts.length; j++) window.TKCmd.apply(TK.level, acts[j], side);
+  }
+  TK._origProcessScreen.call(TK.battleScr, TK_TICK);
+  L.frame = frame;
+  if (frame % TK_HASH_EVERY === 0) {
+    var h = TK.stateHash();
+    L.hashes.set(frame, h);
+    if (L.onSendHash) L.onSendHash(frame, h);
+    var rh = L.remoteHashes.get(frame);
+    if (rh !== undefined && rh !== h && !L.desynced) {
+      L.desynced = true;
+      TK.desyncBanner(true);
+    }
+  }
+};
+
+TK._origProcessScreen = BattleScrProto.processScreen;
+BattleScrProto.processScreen = function (time_step) {
+  if (!TK.active || !TK.lockstep.inMatch) return TK._origProcessScreen.call(this, time_step);
+  var steps = TK.lockstep.onFrame(time_step);
+  if (steps === 0) { TK._stallNotice(true); return; }
+  TK._stallNotice(false);
+};
+
+TK._notice = function (id, text, bg) {
+  var el = document.getElementById(id);
+  if (!el) {
+    el = document.createElement('div');
+    el.id = id;
+    el.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);color:#fff;padding:6px 14px;border-radius:4px;z-index:99999;display:none;font-family:sans-serif';
+    el.textContent = text;
+    document.body.appendChild(el);
+  }
+  return el;
+};
+TK._stallShown = false;
+TK._stallNotice = function (on) {
+  if (on === TK._stallShown) return;
+  TK._stallShown = on;
+  var el = TK._notice('tk-stall', '等待对手…（网络延迟）');
+  el.style.background = '#c62828';
+  el.style.display = on ? 'block' : 'none';
+};
+TK.desyncBanner = function (on) {
+  var el = TK._notice('tk-desync', '⚠ 状态不同步（desync）已检测，结果可能不一致');
+  el.style.background = '#e65100';
+  el.style.display = on ? 'block' : 'none';
+};
+
+// deterministic E2E driver: run one frame with a fully-specified batch
+TK.test.step = function (mineActions, theirActions) {
+  var L = TK.lockstep;
+  if (!L.inMatch) throw new Error('lockstep not started');
+  var batch = {};
+  batch[L.myId] = mineActions || [];
+  batch[L.myId === 'A' ? 'B' : 'A'] = theirActions || [];
+  TK._execFrame(L.frame + 1, batch);
+};
+
 } catch (e) { console.warn('[TakeoverNet] bridge disabled:', e); } })();
+
+
 
 
 

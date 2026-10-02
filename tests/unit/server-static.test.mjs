@@ -2,8 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert';
 import { startServer } from '../../server/server.js';
 import WebSocket from 'ws';
+import { fileURLToPath } from 'node:url';
 
-const root = new URL('../..', import.meta.url).pathname;
+const root = fileURLToPath(new URL('../..', import.meta.url));
 
 test('serves index.html at / with correct mime', async () => {
   const srv = await startServer({ rootDir: root, port: 0 });

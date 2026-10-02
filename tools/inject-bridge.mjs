@@ -1,4 +1,5 @@
 import { promises as fs } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 export const BRIDGE_MARKER = '/*__TAKEOVER_NET_BRIDGE__*/';
 const ANCHOR = 'ApplicationMain.main();';
 const TAIL = "} catch (e) { console.warn('[TakeoverNet] bridge disabled:', e); } })();";
@@ -17,7 +18,7 @@ export async function injectBridge(takeoverPath, { rebuild = false } = {}) {
     if (!rebuild) return false;
     src = stripBridge(src);
   }
-  const bridge = await fs.readFile(new URL('../net/bridge.js', import.meta.url).pathname, 'utf8');
+  const bridge = await fs.readFile(fileURLToPath(new URL('../net/bridge.js', import.meta.url)), 'utf8');
   const at = src.indexOf(ANCHOR);
   if (at < 0) throw new Error('anchor ApplicationMain.main() not found');
   const insertAt = at + ANCHOR.length;

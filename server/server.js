@@ -1,6 +1,7 @@
 import http from 'node:http';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { validateMessage, createRoom, handleMessage } from './protocol.js';
 
@@ -97,7 +98,7 @@ export function startServer({ rootDir, port = 8080 }) {
   })));
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
-  const root = path.resolve(import.meta.dirname, '..');
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
   startServer({ rootDir: root }).then(s => console.log(`Takeover server: http://localhost:${s.port}`));
 }
