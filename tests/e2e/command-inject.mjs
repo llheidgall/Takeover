@@ -1,11 +1,11 @@
 import { startServer } from '../../server/server.js';
 import assert from 'node:assert';
-import { openPage, startBattle } from './helpers.mjs';
+import { openPage, startBattle, launchBrowser } from './helpers.mjs';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const srv = await startServer({ rootDir: root, port: 0 });
-const browser = await (await import('playwright')).chromium.launch();
+const browser = await launchBrowser();
 const { page, errors } = await openPage(browser, srv.port);
 await page.waitForFunction(() => window.TKCmd, null, { timeout: 10000 });
 await startBattle(page, { levelId: 0, team: 0, seed: 42, startInMs: 100 });

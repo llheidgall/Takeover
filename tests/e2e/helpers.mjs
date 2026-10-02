@@ -1,4 +1,23 @@
-import { chromium } from 'playwright';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+// Dedicated Edge profile one level above the repo (see "Microsoft Edge for
+// takeover.lnk" on the desktop: --user-data-dir=...\EdgeCache --disable-web-security).
+// Reusing it keeps game save data across runs; falls back to a clean Edge, then
+// to the bundled chromium when Edge is unavailable.
+const EDGE_PROFILE = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'EdgeCache');
+
+export async function launchBrowser() {
+  const { chromium } = await import('playwright');
+  const msedge = { channel: 'msedge', args: ['--disable-web-security'] };
+  if (process.env.TK_EDGE_PROFILE !== '0') {
+    try { return await chromium.launchPersistentContext(EDGE_PROFILE, msedge); } catch (e) {
+      console.warn('[e2e] persistent Edge profile unavailable, falling back:', e.message);
+    }
+  }
+  try { return await chromium.launch(msedge); } catch { return await chromium.launch(); }
+}
 
 // Boot the game page, pass the preloader (it may need clicks), and wait for GameApp.
 export async function openPage(browser, port, { timeout = 45000 } = {}) {
@@ -25,9 +44,4 @@ export async function startBattle(page, cfg) {
     () => window.TakeoverNet.level && window.TakeoverNet.level.lockAI === true,
     null, { timeout: 45000 },
   );
-}
-
-export async function launch(port) {
-  const browser = await chromium.launch();
-  return browser;
 }

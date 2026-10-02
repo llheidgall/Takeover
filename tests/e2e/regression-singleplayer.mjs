@@ -1,11 +1,11 @@
 import { startServer } from '../../server/server.js';
-import { chromium } from 'playwright';
+import { launchBrowser } from './helpers.mjs';
 import assert from 'node:assert';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const srv = await startServer({ rootDir: root, port: 0 });
-const browser = await chromium.launch();
+const browser = await launchBrowser();
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 const errors = [];
 page.on('pageerror', e => errors.push(String(e)));
