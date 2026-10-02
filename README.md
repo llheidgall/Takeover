@@ -1,2 +1,20 @@
 # Takeover
 A h5 game,which named Takeover
+
+## 联机对战（PvP）
+1. `npm install && npm start`（默认 http://localhost:8080，一个进程同时提供游戏与联机服务）
+2. 两个浏览器标签页（或局域网设备）打开该地址
+3. 右下角「联机对战」→ 一方「创建房间」，把 4 位房间码告诉对方，「加入」房间
+4. 房主选关卡 → 双方点「准备」→ 自动开局（联机可选关卡：company 0 单敌方关卡 0/1/2）
+5. 对战规则与单机相同：一人执关卡己方、一人执关卡敌方；断线=对局结束；检测到状态不同步会显示橙色横幅
+
+### 架构
+- `server/`：Node 房间中转（静态文件 + WebSocket：建房/加入/准备/开局、指令帧与哈希中继）
+- `net/`：客户端大厅 UI（`lobby.js`）、指令应用（`commands.js`）、桥接源码（`bridge.js`，经 `tools/inject-bridge.mjs` 注入 takeover.js 尾部，改游戏入口需 `node tools/inject-bridge.mjs takeover.js --rebuild`）
+- 同步模型：lockstep 定步长（50ms/tick，指令帧按双方到齐后重放）、mulberry32 种子随机、每 40 tick 状态哈希比对
+
+### 测试
+- 单元：`npm test`（房间/协议/指令/注入器等，纯 Node）
+- 端到端：`npm run test:e2e -- --all`（Playwright，默认用系统 Edge；`TK_EDGE_PROFILE=0` 用临时配置）
+- 单跑某个 E2E：`node tests/e2e/<name>.mjs`，如 `bridge-init`、`command-inject`、`lockstep-determinism`、`regression-singleplayer`、`lobby-full-flow`、`pvp-match`
+

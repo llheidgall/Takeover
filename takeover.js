@@ -118077,7 +118077,8 @@ TK.lockstep.start = function (seed, myId) {
   L.pendingLocal = []; L.sentForFrame = -1; L.batches = new Map();
   L.myId = myId; L.desynced = false; L.stallSince = null;
   L.hashes = new Map(); L.remoteHashes = new Map();
-  L.rng = TK._mulberry32(seed);
+  L.seed = seed >>> 0;
+  L.rng = TK._mulberry32(L.seed);
   if (!TK._origRandom) TK._origRandom = Math.random;
   Math.random = function () { return L.rng(); };
 };
@@ -118133,6 +118134,9 @@ TK._execFrame = function (frame, batch) {
       for (var j = 0; j < acts.length; j++) window.TKCmd.apply(TK.level, acts[j], side);
     }
   } finally { TK.applyingRemote = false; }
+  // reseed the shared PRNG every frame: any Math.random consumed by rendering
+  // or timers between frames can no longer shift the simulation's stream
+  L.rng = TK._mulberry32((L.seed ^ Math.imul(frame, 0x9E3779B9)) >>> 0);
   TK._origProcessScreen.call(TK.battleScr, TK_TICK);
   L.frame = frame;
   if (frame % TK_HASH_EVERY === 0) {
@@ -118190,7 +118194,23 @@ TK.test.step = function (mineActions, theirActions) {
   TK._execFrame(L.frame + 1, batch);
 };
 
+// E2E force-finish: drive the same path a real mission-over takes (report via
+// hooks, leave lockstep, drop out of net mode) without waiting for the sim
+TK.test.finish = function (win) {
+  if (!TK.level) return;
+  TK._onMissionOverForce(win);
+};
+TK._onMissionOverForce = function (win) {
+  if (TK.hooks.onMissionOver) TK.hooks.onMissionOver(win);
+  TK.lockstep.stop();
+  TK.active = false;
+};
+
 } catch (e) { console.warn('[TakeoverNet] bridge disabled:', e); } })();
+
+
+
+
 
 
 

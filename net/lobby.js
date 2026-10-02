@@ -64,9 +64,13 @@
       case 'HASH':
         if (window.TakeoverNet) TakeoverNet.lockstep.onRemoteHash(msg.frame, msg.hash);
         break;
-      case 'MATCH_END':
-        showResult(msg.clientId === clientId ? msg.result : (msg.result === 'win' ? 'lose' : 'win'));
+      case 'MATCH_END': {
+        // report every match_end event from this page's own perspective
+        const myResult = msg.clientId === clientId ? msg.result : (msg.result === 'win' ? 'lose' : 'win');
+        if (window.TakeoverNet && TakeoverNet.onMatchEnd) TakeoverNet.onMatchEnd(myResult, msg.clientId);
+        showResult(myResult);
         break;
+      }
       case 'PLAYER_LEFT':
         if (window.TakeoverNet && TakeoverNet.lockstep.inMatch) {
           alert('对手已离开，对局结束');
