@@ -113195,13 +113195,13 @@ ui_EdictsScr.prototype = $extend(GameScreen.prototype,{
 		// 	return;
 		// }
 		var _g = this;
-		window.h5api.canPlayAd(function(data) {
-			_g.can_play_ad_ = data.canPlayAd;
-			if(_g.ad_button_ != null) {
-				_g.ad_button_.set_visible(data.canPlayAd);
-				_g.ad_button_.set_enable(data.canPlayAd);
-			}
-		});
+		// [4399 disabled] window.h5api.canPlayAd(function(data) {
+			// [4399 disabled] _g.can_play_ad_ = data.canPlayAd;
+			// [4399 disabled] if(_g.ad_button_ != null) {
+				// [4399 disabled] _g.ad_button_.set_visible(data.canPlayAd);
+				// [4399 disabled] _g.ad_button_.set_enable(data.canPlayAd);
+			// [4399 disabled] }
+		// [4399 disabled] });
 	}
 	,OnWatchAd: function(_) {
 		// if(!this.can_play_ad_ || typeof window.h5api == "undefined" || typeof window.h5api.playAd != "function") {
@@ -113911,7 +113911,7 @@ ui_MissionOverScr.prototype = $extend(GameScreen.prototype,{
 		return "";
 	}
 	,OnDone: function(_) {
-		window.h5api.playInterstitialAd();
+		// [4399 disabled] window.h5api.playInterstitialAd();
 		this.map_scr_sg_.emit();
 	}
 	,customProcess: function(time_step) {
@@ -114007,7 +114007,7 @@ ui_PauseScr.prototype = $extend(GameScreen.prototype,{
 		this.gm_ctx_.InitSoundPanel(iriysoft_helper_Fwh.GetChildC(this.scr_,["mcSoundBlock"]),0.02,0.02);
 		Const.InitLogos(this.main_l_);
 		this.Resize();
-		window.h5api.playInterstitialAd();
+		// [4399 disabled] window.h5api.playInterstitialAd();
 		GameScreen.prototype.initAfterLoading.call(this);
 	}
 	,resume_sg: function() {
