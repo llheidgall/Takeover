@@ -117822,6 +117822,15 @@ ApplicationMain.main();
 // TakeoverNet bridge — injected by tools/inject-bridge.mjs into takeover.js,
 // runs inside the Haxe IIFE after ApplicationMain.main(); all Haxe closure
 // vars ($hxClasses, GameApp, ui_BattleScr, ...) are in scope here.
+
+// Neutralize the 4399 portal ad SDK: its callbacks recurse infinitely outside
+// the 4399 portal (stack overflow kills the render loop mid-match), and the
+// game's h5api calls are unguarded in this build. Local play needs no ads.
+window.h5api = (function () {
+  var stub = { canPlayAd: function (cb) { try { cb && cb({ canPlayAd: false }); } catch (e) { } } };
+  return new Proxy(stub, { get: function (t, k) { return k in t ? t[k] : function () { }; } });
+})();
+
 var HX = $hxClasses;
 var TK = window.TakeoverNet = {
   active: false,
@@ -118358,6 +118367,8 @@ TK.test.enqueue = function (cmd) {
 };
 
 } catch (e) { console.warn('[TakeoverNet] bridge disabled:', e); } })();
+
+
 
 
 
