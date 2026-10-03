@@ -21,27 +21,40 @@
     if (ws && ws.readyState === 1) return;
     const proto = location.protocol === 'https:' ? 'wss://' : 'ws://';
     ws = new WebSocket(proto + location.host + '/ws');
+    ws.addEventListener('open', () => log('ws connected to ' + location.host));
     ws.addEventListener('message', e => handleServerMessage(JSON.parse(e.data)));
-    ws.addEventListener('close', () => {
+    ws.addEventListener('close', (ev) => {
+      log('ws closed code=' + ev.code + ' inMatch=' + (window.TakeoverNet ? TakeoverNet.lockstep.inMatch : '?'));
       if (window.TakeoverNet && window.TakeoverNet.lockstep.inMatch) {
         alert('网络断开，对局结束');
         location.reload();
       }
     });
+    ws.addEventListener('error', () => log('ws error (server running? npm start)'));
   }
 
   function send(msg) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(msg)); }
 
+  // diagnostics: console + server-side log (visible in the npm start terminal)
+  function log(text) {
+    console.log('[tk]', text);
+    try { send({ type: 'LOG', clientId, text: String(text).slice(0, 500) }); } catch (e) { /* ws down */ }
+  }
+
   function handleServerMessage(msg) {
     switch (msg.type) {
       case 'PLAYER_JOINED':
+        log('PLAYER_JOINED count=' + msg.playerCount);
         status('');
         break;
       case 'LOBBY':
+        log('LOBBY code=' + msg.code + ' state=' + msg.state + ' players=[' +
+          msg.players.map(p => (p.name || p.clientId) + (p.ready ? '*ready' : '')).join(', ') + ']');
         roomCode = msg.code;
         renderPlayers(msg.players, msg.state);
         break;
       case 'LEVEL_SET':
+        log('LEVEL_SET levelId=' + msg.levelId);
         if (ui.levelSel) ui.levelSel.value = String(msg.levelId);
         break;
       case 'CHAT':
@@ -53,18 +66,22 @@
         }
         break;
       case 'ERROR':
+        log('SERVER ERROR: ' + msg.message);
         status('错误: ' + msg.message);
         break;
       case 'GAME_START':
+        log('GAME_START seed=' + msg.seed + ' levelId=' + msg.levelId + ' clients=[' + msg.clients + '] myId=' + clientId);
         startMatch(msg);
         break;
       case 'TICK_BATCH':
+        if (!handleServerMessage._sawBatch) { handleServerMessage._sawBatch = true; log('first TICK_BATCH frame=' + msg.frame + ' (relay works)'); }
         if (window.TakeoverNet) TakeoverNet.lockstep.setBatch(msg.frame, msg.actions);
         break;
       case 'HASH':
         if (window.TakeoverNet) TakeoverNet.lockstep.onRemoteHash(msg.frame, msg.hash);
         break;
       case 'MATCH_END': {
+        log('MATCH_END raw=' + msg.result + ' from=' + msg.clientId);
         // report every match_end event from this page's own perspective
         const myResult = msg.clientId === clientId ? msg.result : (msg.result === 'win' ? 'lose' : 'win');
         if (window.TakeoverNet && TakeoverNet.onMatchEnd) TakeoverNet.onMatchEnd(myResult, msg.clientId);
@@ -72,6 +89,7 @@
         break;
       }
       case 'PLAYER_LEFT':
+        log('PLAYER_LEFT ' + msg.clientId + ' inMatch=' + (window.TakeoverNet ? TakeoverNet.lockstep.inMatch : '?'));
         if (window.TakeoverNet && TakeoverNet.lockstep.inMatch) {
           alert('对手已离开，对局结束');
           location.reload();
@@ -82,16 +100,31 @@
 
   function startMatch(msg) {
     const TK = window.TakeoverNet;
-    if (!TK) { status('游戏桥接未就绪'); return; }
+    if (!TK || !TK.lockstep) { log('FATAL: TakeoverNet bridge incomplete — takeover.js stale? hard-refresh (Ctrl+F5)'); status('游戏桥接未就绪'); return; }
     hidePanel();
     const team = msg.clients.indexOf(clientId);
     TK.lockstep.start(msg.seed, clientId);
-    TK.lockstep.onSendTick = (frame, actions) => send({ type: 'TICK', clientId, frame, actions });
+    TK.lockstep.onSendTick = (frame, actions) => {
+      if (!startMatch._sentTick) { startMatch._sentTick = true; log('first TICK sent frame=' + frame + ' actions=' + actions.length); }
+      send({ type: 'TICK', clientId, frame, actions });
+    };
     TK.lockstep.onSendHash = (frame, hash) => send({ type: 'HASH', clientId, frame, hash });
+    TK.hooks.onBattleReady = (level) => {
+      log('battle ready: lockAI=' + level.lockAI + ' nodes=' + (TK.keyNodeById ? TK.keyNodeById.size : '?') + ' frame=' + TK.lockstep.frame);
+    };
     TK.hooks.onMissionOver = (win) => {
+      log('mission over -> sending MATCH_END ' + (win ? 'win' : 'lose'));
       send({ type: 'MATCH_END', clientId, result: win ? 'win' : 'lose' });
     };
+    log('activating battle levelId=' + msg.levelId + ' team=' + team + ' in ' + (msg.startInMs || 3000) + 'ms');
     TK.activate({ levelId: msg.levelId, team, seed: msg.seed, startInMs: msg.startInMs || 3000 });
+    // watchdog: the reported "ready but game never starts" symptom — bark if the battle didn't come up
+    setTimeout(() => {
+      if (TK.lockstep.inMatch && !TK.level) {
+        log('WARNING: battle not up ' + Math.round(((msg.startInMs || 3000) + 8000) / 1000) +
+          's after GAME_START (active=' + TK.active + ', battleScr=' + !!TK.battleScr + ') — check console for [TakeoverNet] errors');
+      }
+    }, (msg.startInMs || 3000) + 8000);
   }
 
   function showResult(result) {
@@ -179,6 +212,7 @@
       connect();
       const go = () => send({ type: 'JOIN', clientId, roomCode: code, name: myName });
       if (ws.readyState === 0) ws.addEventListener('open', go, { once: true }); else go();
+      log('creating room ' + code + ' as ' + myName);
       status('创建房间中…');
     };
 
@@ -189,6 +223,7 @@
       connect();
       const go = () => send({ type: 'JOIN', clientId, roomCode: code, name: myName });
       if (ws.readyState === 0) ws.addEventListener('open', go, { once: true }); else go();
+      log('joining room ' + code + ' as ' + myName);
       status('加入房间中…');
     };
 
@@ -212,6 +247,11 @@
 
   // 每个页面实例一个稳定的 clientId，JOIN 后服务器回 PLAYER_JOINED 确认
   clientId = 'p' + Math.random().toString(36).slice(2, 10);
+
+  // forward page-level failures to the server console too
+  window.addEventListener('error', e => log('PAGE ERROR: ' + e.message + ' @' + (e.filename || '').split('/').pop() + ':' + e.lineno));
+  window.addEventListener('unhandledrejection', e =>
+    log('PROMISE REJECTION: ' + (e.reason && e.reason.message ? e.reason.message : e.reason)));
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', buildUI);
   else buildUI();

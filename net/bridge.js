@@ -333,10 +333,36 @@ TK._execFrame = function (frame, batch) {
 TK._origProcessScreen = BattleScrProto.processScreen;
 BattleScrProto.processScreen = function (time_step) {
   if (!TK.active || !TK.lockstep.inMatch) return TK._origProcessScreen.call(this, time_step);
-  var steps = TK.lockstep.onFrame(time_step);
-  if (steps === 0) { TK._stallNotice(true); return; }
-  TK._stallNotice(false);
+  // lockstep frames are driven by the worker timer below: requestAnimationFrame
+  // is frozen in background tabs, which would stall the whole match
 };
+
+// wall-clock driver, immune to background-tab rAF throttling: a dedicated
+// worker timer (falls back to a page interval if workers are unavailable)
+TK._driveLockstep = function () {
+  // only the real relayed match (onSendTick wired) is worker-driven; direct
+  // test.step driving supplies its own batches and must stay in charge
+  if (!TK.active || !TK.lockstep.inMatch || !TK.battleScr || !TK.lockstep.onSendTick || TK._pauseDriver) {
+    TK._lastDriveAt = 0;
+    if (!TK._pauseDriver) TK._stallNotice(false);
+    return;
+  }
+  var now = Date.now();
+  var dt = TK._lastDriveAt ? Math.min((now - TK._lastDriveAt) / 1000, 0.25) : 0;
+  TK._lastDriveAt = now;
+  TK.lockstep.onFrame(dt);
+  var L = TK.lockstep;
+  var stalled = !L.batches.has(L.frame + 1);
+  if (stalled) { if (!L.stallSince) L.stallSince = now; } else { L.stallSince = null; }
+  TK._stallNotice(stalled && now - (L.stallSince || now) > 500);
+};
+try {
+  var TK_BLOB = new Blob(['setInterval(function(){postMessage(0)},25)'], { type: 'text/javascript' });
+  TK._driverWorker = new Worker(URL.createObjectURL(TK_BLOB));
+  TK._driverWorker.onmessage = function () { TK._driveLockstep(); };
+} catch (e) {
+  setInterval(function () { TK._driveLockstep(); }, 25);
+}
 
 TK._notice = function (id, text, bg) {
   var el = document.getElementById(id);

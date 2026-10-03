@@ -50,38 +50,45 @@ const startDrive = (p) => p.evaluate(() => {
 await startDrive(pageA);
 await startDrive(pageB);
 
-// periodic check: pause driving, pump the laggard until both pages sit on the
-// SAME frame, then compare hashes (only meaningful at identical frames)
+// periodic check: pause ALL driving (test interval + worker driver), pump the
+// laggard until both pages sit on the SAME frame, then compare hashes (only
+// meaningful at identical frames)
 async function syncedCheck(tag) {
-  await pageA.evaluate(() => clearInterval(window.__drive));
-  await pageB.evaluate(() => clearInterval(window.__drive));
-  for (let i = 0; i < 200; i++) {
-    const [fa, fb] = await Promise.all([
-      pageA.evaluate(() => window.TakeoverNet.lockstep.frame),
-      pageB.evaluate(() => window.TakeoverNet.lockstep.frame),
-    ]);
-    if (fa === fb) {
-      const [ha, hb] = await Promise.all([
-        pageA.evaluate(() => window.TakeoverNet.stateHash()),
-        pageB.evaluate(() => window.TakeoverNet.stateHash()),
+  await Promise.all([pageA, pageB].map(p => p.evaluate(() => {
+    window.TakeoverNet._pauseDriver = true;
+    clearInterval(window.__drive);
+  })));
+  try {
+    for (let i = 0; i < 200; i++) {
+      const [fa, fb] = await Promise.all([
+        pageA.evaluate(() => window.TakeoverNet.lockstep.frame),
+        pageB.evaluate(() => window.TakeoverNet.lockstep.frame),
       ]);
-      if (ha !== hb) {
-        const [pa, pb] = await Promise.all([
-          pageA.evaluate(() => window.TakeoverNet.stateHashParts()),
-          pageB.evaluate(() => window.TakeoverNet.stateHashParts()),
+      if (fa === fb) {
+        const [ha, hb] = await Promise.all([
+          pageA.evaluate(() => window.TakeoverNet.stateHash()),
+          pageB.evaluate(() => window.TakeoverNet.stateHash()),
         ]);
-        console.log(`parts A@frame${fa}:`, JSON.stringify(pa));
-        console.log(`parts B@frame${fb}:`, JSON.stringify(pb));
+        if (ha !== hb) {
+          const [pa, pb] = await Promise.all([
+            pageA.evaluate(() => window.TakeoverNet.stateHashParts()),
+            pageB.evaluate(() => window.TakeoverNet.stateHashParts()),
+          ]);
+          console.log(`parts A@frame${fa}:`, JSON.stringify(pa));
+          console.log(`parts B@frame${fb}:`, JSON.stringify(pb));
+        }
+        assert.equal(ha, hb, `${tag}: state hash diverged at frame ${fa}`);
+        assert.equal(await pageA.evaluate(() => window.TakeoverNet.lockstep.desynced), false);
+        assert.equal(await pageB.evaluate(() => window.TakeoverNet.lockstep.desynced), false);
+        return fa;
       }
-      assert.equal(ha, hb, `${tag}: state hash diverged at frame ${fa}`);
-      assert.equal(await pageA.evaluate(() => window.TakeoverNet.lockstep.desynced), false);
-      assert.equal(await pageB.evaluate(() => window.TakeoverNet.lockstep.desynced), false);
-      return fa;
+      if (fa > fb) await pageB.evaluate(() => window.TakeoverNet.lockstep.onFrame(0.05));
+      else await pageA.evaluate(() => window.TakeoverNet.lockstep.onFrame(0.05));
     }
-    if (fa > fb) await pageB.evaluate(() => window.TakeoverNet.lockstep.onFrame(0.05));
-    else await pageA.evaluate(() => window.TakeoverNet.lockstep.onFrame(0.05));
+    throw new Error(`${tag}: frames never converged`);
+  } finally {
+    await Promise.all([pageA, pageB].map(p => p.evaluate(() => { window.TakeoverNet._pauseDriver = false; })));
   }
-  throw new Error(`${tag}: frames never converged`);
 }
 
 // ---- scripted battle: a random buy every 5s, alternating sides ----

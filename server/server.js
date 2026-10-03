@@ -22,7 +22,10 @@ export function startServer({ rootDir, port = 8080 }) {
       const filePath = path.join(rootAbs, urlPath);
       if (!filePath.startsWith(rootAbs)) { res.writeHead(403).end(); return; }
       const data = await fs.readFile(filePath);
-      res.writeHead(200, { 'content-type': MIME[path.extname(filePath).toLowerCase()] || 'application/octet-stream' });
+      res.writeHead(200, {
+        'content-type': MIME[path.extname(filePath).toLowerCase()] || 'application/octet-stream',
+        'cache-control': 'no-cache',   // stale cached takeover.js would run an old bridge
+      });
       res.end(data);
     } catch { res.writeHead(404).end('not found'); }
   });
@@ -30,6 +33,9 @@ export function startServer({ rootDir, port = 8080 }) {
   const wss = new WebSocketServer({ server: httpServer, path: '/ws' });
   const rooms = new Map();
   let roomCounter = 0;
+
+  const ts = () => new Date().toLocaleTimeString('zh-CN', { hour12: false });
+  const log = (...a) => console.log(`[${ts()}]`, ...a);
 
   const broadcastLobby = (room) => {
     const payload = { type: 'LOBBY', code: room.code, state: room.started ? 'playing' : 'waiting',
@@ -44,6 +50,7 @@ export function startServer({ rootDir, port = 8080 }) {
   wss.on('connection', (ws) => {
     let clientId = null;
     let roomId = null;
+    log('ws connect (total', wss.clients.size + ')');
 
     ws.on('message', (data) => {
       let msg;
@@ -52,18 +59,25 @@ export function startServer({ rootDir, port = 8080 }) {
       try {
         validateMessage(msg);
 
+        // client diagnostics land in the server console (not relayed)
+        if (msg.type === 'LOG') {
+          log(`[client ${msg.clientId}] ${msg.text}`);
+          return;
+        }
+
         if (msg.type === 'JOIN') {
           clientId = msg.clientId;
           let room = null;
           if (msg.roomCode) {
             const code = String(msg.roomCode).toUpperCase().slice(0, 4);
             room = Array.from(rooms.values()).find(r => r.code === code);
-            if (room && room.started) { ws.send(JSON.stringify({ type: 'ERROR', message: 'ALREADY_PLAYING' })); return; }
-            if (room && room.clients.size >= 2) { ws.send(JSON.stringify({ type: 'ERROR', message: 'ROOM_FULL' })); return; }
+            if (room && room.started) { log(`JOIN ${clientId} code=${code} -> ALREADY_PLAYING`); ws.send(JSON.stringify({ type: 'ERROR', message: 'ALREADY_PLAYING' })); return; }
+            if (room && room.clients.size >= 2) { log(`JOIN ${clientId} code=${code} -> ROOM_FULL`); ws.send(JSON.stringify({ type: 'ERROR', message: 'ROOM_FULL' })); return; }
             if (!room) {
               roomId = `room-${roomCounter++}`;
               room = createRoom(roomId, 'pvp', code);
               rooms.set(roomId, room);
+              log(`room ${roomId} created by ${clientId} code=${code}`);
             } else {
               roomId = room.id;
             }
@@ -76,9 +90,14 @@ export function startServer({ rootDir, port = 8080 }) {
             } else {
               roomId = room.id;
             }
+            log(`JOIN ${clientId} auto-match -> room ${roomId}`);
           }
           room.clients.set(clientId, { id: clientId, ready: false, name: String(msg.name || '').slice(0, 12) });
           ws.roomBroadcast = (payload) => {
+            if (payload.type !== 'TICK_BATCH' && payload.type !== 'HASH') {
+              log(`room ${roomId} -> ${payload.type}`,
+                payload.type === 'GAME_START' ? `seed=${payload.seed} level=${payload.levelId} clients=[${payload.clients}]` : '');
+            }
             room.clients.forEach((_, cid) => {
               const target = Array.from(wss.clients).find(c => c.clientId === cid);
               if (target && target.readyState === 1) target.send(JSON.stringify(payload));
@@ -96,19 +115,22 @@ export function startServer({ rootDir, port = 8080 }) {
           return;
         }
 
+        if (msg.type === 'READY') log(`room ${roomId} READY ${msg.clientId} (${room.clients.size} players, ${room.readyCount + 1} ready)`);
         handleMessage(room, msg, ws.roomBroadcast);
         if (msg.type === 'READY') broadcastLobby(room);
       } catch (err) {
+        log('ERROR for message', msg && msg.type, err.message);
         ws.send(JSON.stringify({ type: 'ERROR', message: err.message }));
       }
     });
 
     ws.on('close', () => {
+      log('ws close', clientId || '(unknown id)', roomId ? `room ${roomId}` : '');
       if (roomId && rooms.has(roomId)) {
         const room = rooms.get(roomId);
         room.clients.delete(clientId);
         room.readyCount = Math.max(0, room.readyCount - 1);
-        if (room.clients.size === 0) rooms.delete(roomId);
+        if (room.clients.size === 0) { rooms.delete(roomId); log(`room ${roomId} removed (empty)`); }
         else ws.roomBroadcast && ws.roomBroadcast({ type: 'PLAYER_LEFT', clientId });
       }
     });

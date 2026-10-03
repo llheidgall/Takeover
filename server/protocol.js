@@ -1,4 +1,4 @@
-const KNOWN_TYPES = ['JOIN', 'READY', 'TICK', 'LEVEL', 'HASH', 'CHAT', 'MATCH_END'];
+const KNOWN_TYPES = ['JOIN', 'READY', 'TICK', 'LEVEL', 'HASH', 'CHAT', 'MATCH_END', 'LOG'];
 
 export function validateMessage(msg) {
   if (!msg || typeof msg !== 'object') throw new Error('not an object');
@@ -31,6 +31,9 @@ export function validateMessage(msg) {
   }
   if (msg.type === 'MATCH_END') {
     if (!['win', 'lose'].includes(msg.result)) throw new Error('result must be win or lose');
+  }
+  if (msg.type === 'LOG') {
+    if (typeof msg.text !== 'string' || msg.text === '') throw new Error('text must be a non-empty string');
   }
 }
 
