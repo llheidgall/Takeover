@@ -117912,7 +117912,17 @@ TK.test.enemyRaceIdx = function () { return TK.level.m_def.enemyPlayers[0].getRa
 TK.test.gameApp = function () { return GameApp.instance(); };
 
 // ---- patch 2: command capture / injection ----
-window.__TK_GAME = { ArmyStat: battle_ArmyStat, SpellData: battle_spell_SpellData };
+// Capture ONLY at player-intent boundaries (window action dispatch, spell
+// casts, squad move orders). Engine-internal calls (AI tryBuyArmy, spell
+// effects calling sendToAttackFrom/sendSquadTo) must run natively on both
+// pages — wrapping them used to create a relay feedback storm that ended in
+// "Maximum call stack size exceeded".
+window.__TK_GAME = {
+  ArmyStat: battle_ArmyStat,
+  SpellData: battle_spell_SpellData,
+  CombatUnitData: battle_unit_CombatUnitData,
+  Position: base_Position,
+};
 
 // nodeId strings live only inside LevelParser while parsing; capture them as nodes are added.
 TK._parserNodes = new Map();
@@ -117933,23 +117943,54 @@ TK._parserNodes = new Map();
 
 TK.keyNodeById = null;
 TK.nodeIdByKeyNode = null;
+TK.nodeIdByDescKey = null;
 
 TK._buildNodeMaps = function () {
   TK.keyNodeById = new Map();
   TK.nodeIdByKeyNode = new Map();
+  TK.nodeIdByDescKey = new Map();
   var descToId = new Map();
   TK._parserNodes.forEach(function (node, id) { descToId.set(node.description, id); });
   var it = TK.level.getKeyNodes().getStorageIterator();
   while (it.hasNext()) {
     var kn = it.next();
     var id = descToId.get(kn.nodeDescription);
-    if (id != null) { TK.keyNodeById.set(id, kn); TK.nodeIdByKeyNode.set(kn, id); }
+    if (id != null) {
+      TK.keyNodeById.set(id, kn);
+      TK.nodeIdByKeyNode.set(kn, id);
+      TK.nodeIdByDescKey.set(TK.descKey(kn.nodeDescription), id);
+    }
   }
 };
 
 TK.descKey = function (desc) {
   if (desc == null) return null;
   try { return desc.m_key + '#' + desc.m_index; } catch (e) { return String(desc); }
+};
+
+// resolve a clicked NodeContent / BuildPlace (identified by nodeDescription)
+// to the parser node id used on the wire
+TK.nodeIdOfContent = function (content) {
+  if (!content || !TK.nodeIdByDescKey) return null;
+  try {
+    var id = TK.nodeIdByDescKey.get(TK.descKey(content.nodeDescription));
+    if (id != null) return id;
+  } catch (e) { }
+  return TK.nodeIdByKeyNode.get(content) != null ? TK.nodeIdByKeyNode.get(content) : null;
+};
+
+TK._pt = function (p) {
+  try {
+    var x = p.x != null ? p.x : p.get_x();
+    var y = p.y != null ? p.y : p.get_y();
+    return { x: x, y: y };
+  } catch (e) { return { x: 0, y: 0 }; }
+};
+
+TK._squadId = function (sq) {
+  try { if (sq.get_description != null) return sq.get_description(); } catch (e) { }
+  try { if (sq.description != null) return sq.description; } catch (e) { }
+  return null;
 };
 
 TK._armyName = function (stat) {
@@ -117964,51 +118005,110 @@ TK._wireCapture = function () {
   if (TK._captureWired) return;             // wrappers read TK dynamically; wire once per page
   TK._captureWired = true;
 
-  function wrap(proto, name, encode) {
+  function wrap(proto, name, handler) {
     var orig = proto[name];
     TK._origLevelFns[name] = orig;
     proto[name] = function () {
-      var args = Array.prototype.slice.call(arguments);
-      var cmd = (!TK.applyingRemote && TK.active && TK.level) ? encode(args) : null;
-      if (cmd && TK.lockstep.inMatch) {
-        // lockstep mode: defer local commands to the next frame batch for determinism
-        TK.lockstep.pendingLocal.push(cmd);
-        return;
-      }
-      var r = orig.apply(this, args);
-      if (cmd && TK.hooks.onCommand) TK.hooks.onCommand(cmd);
-      return r;
+      return handler(this, orig, Array.prototype.slice.call(arguments));
     };
   }
-  var knId = function (knOrNode) {
-    return (TK.nodeIdByKeyNode && knOrNode) ? TK.nodeIdByKeyNode.get(knOrNode) : null;
-  };
 
-  wrap(level_Level.prototype, 'castSpell', function (a) {
+  // player spells + ultimate: no engine-internal callers (AI is locked)
+  wrap(level_Level.prototype, 'castSpell', function (self, orig, a) {
     var sd = a[0], c = a[1];
-    return (sd && c === TK.level.player()) ? { k: 'spell', id: sd.id, x: sd.position.x, y: sd.position.y } : null;
+    var cmd = (!TK.applyingRemote && TK.active && TK.level && sd && c === TK.level.player())
+      ? { k: 'spell', id: sd.id, x: sd.position.x, y: sd.position.y } : null;
+    if (cmd && TK.lockstep.inMatch) { TK.lockstep.pendingLocal.push(cmd); return; }
+    var r = orig.apply(self, a);
+    if (cmd && TK.hooks.onCommand) TK.hooks.onCommand(cmd);
+    return r;
   });
-  wrap(level_Level.prototype, 'castUltimateSpell', function (a) {
-    return a[0] === TK.level.player() ? { k: 'ult' } : null;
+  wrap(level_Level.prototype, 'castUltimateSpell', function (self, orig, a) {
+    var cmd = (!TK.applyingRemote && TK.active && TK.level && a[0] === TK.level.player()) ? { k: 'ult' } : null;
+    if (cmd && TK.lockstep.inMatch) { TK.lockstep.pendingLocal.push(cmd); return; }
+    var r = orig.apply(self, a);
+    if (cmd && TK.hooks.onCommand) TK.hooks.onCommand(cmd);
+    return r;
   });
-  wrap(level_LevelVisual.prototype, 'buyUnit', function (a) {
-    var id = knId(a[1]);
-    return (id != null && a[0]) ? { k: 'buy', unit: TK._armyName(a[0]), node: id } : null;
-  });
-  wrap(level_LevelVisual.prototype, 'buildSupplyBuilding', function (a) {
-    var id = knId(a[0]);
-    return id != null ? { k: 'build', node: id, type: a[1] } : null;
-  });
-  wrap(level_LevelLogic.prototype, 'sendToAttackFrom', function (a) {
-    var id = knId(a[0]);
-    var own = false;
+
+  // player squad moves: sendSquadTo is also used by spell effects (they send a
+  // squad to its own position) — filter those out so they run natively on both
+  // pages instead of being relayed as "player commands"
+  wrap(level_Level.prototype, 'sendSquadTo', function (self, orig, a) {
+    var sq = a[0], pos = a[1];
+    var internal = false;
     try {
-      var od = a[1] && a[1].getOwner();
-      var pd = TK.level.player().description;
-      own = od === pd || TK.descKey(od) === TK.descKey(pd);
+      var own = TK._pt(sq.getMainUnit().getPosition());
+      var t = TK._pt(pos);
+      internal = Math.abs(own.x - t.x) < 0.5 && Math.abs(own.y - t.y) < 0.5;
     } catch (e) { }
-    return (id != null && own) ? { k: 'atk', node: id } : null;
+    var cmd = (!TK.applyingRemote && TK.active && TK.level && !internal && sq && pos)
+      ? { k: 'move', squad: TK._squadId(sq), x: TK._pt(pos).x, y: TK._pt(pos).y } : null;
+    if (cmd && cmd.squad != null && TK.lockstep.inMatch) { TK.lockstep.pendingLocal.push(cmd); return true; }
+    var r = orig.apply(self, a);
+    if (cmd && cmd.squad != null && TK.hooks.onCommand) TK.hooks.onCommand(cmd);
+    return r;
   });
+
+  // multi-squad staggered move: engine reads transient UI selection state that
+  // no longer exists two ticks later — neutralize for determinism (MVP: the
+  // primarily selected squad still moves via sendSquadTo)
+  wrap(level_Level.prototype, 'sendOurSquadTo', function (self, orig, a) {
+    if (TK.active && TK.lockstep.inMatch) return;
+    return orig.apply(self, a);
+  });
+
+  // unit purchase ALSO happens through a direct card path that calls
+  // level.buyUnit without the window manager — capture there too. Engine
+  // callers (AI tryBuyArmy, tutorial) never run in net battles, so any
+  // unguarded call is player intent.
+  wrap(level_LevelVisual.prototype, 'buyUnit', function (self, orig, a) {
+    var stat = a[0], kn = a[1];
+    var cmd = (!TK.applyingRemote && TK.active && TK.level && stat && kn)
+      ? { k: 'buy', unit: TK._armyName(stat), node: TK.nodeIdOfContent(kn) } : null;
+    if (cmd && cmd.unit && TK.lockstep.inMatch) {
+      if (TK.hooks.onCaptureDebug) TK.hooks.onCaptureDebug('capture buyUnit ' + JSON.stringify(cmd));
+      TK.lockstep.pendingLocal.push(cmd);
+      return;
+    }
+    var r = orig.apply(self, a);
+    if (cmd && cmd.unit && TK.hooks.onCommand) TK.hooks.onCommand(cmd);
+    return r;
+  });
+  wrap(level_LevelVisual.prototype, 'buildSupplyBuilding', function (self, orig, a) {
+    var cmd = (!TK.applyingRemote && TK.active && TK.level && a[0] && a[1] != null)
+      ? { k: 'build', node: TK.nodeIdOfContent(a[0]), type: a[1] } : null;
+    if (cmd && cmd.node != null && TK.lockstep.inMatch) {
+      if (TK.hooks.onCaptureDebug) TK.hooks.onCaptureDebug('capture build ' + JSON.stringify(cmd));
+      TK.lockstep.pendingLocal.push(cmd);
+      return;
+    }
+    var r = orig.apply(self, a);
+    if (cmd && cmd.node != null && TK.hooks.onCommand) TK.hooks.onCommand(cmd);
+    return r;
+  });
+
+  // node-window player actions. Cards dispatch EITHER via saveAction→apllyAction
+  // OR directly to these manager methods — wrapping the manager methods covers
+  // both paths at one boundary. Deferred commands close the window (the player
+  // sees the same dismiss as a native buy).
+  var WCM = hud_WindowContentManager.prototype;
+  function wrapWindowAction(proto, name, encode) {
+    var orig = proto[name];
+    proto[name] = function () {
+      if (!TK.active || !TK.lockstep.inMatch || TK.applyingRemote) return orig.apply(this, arguments);
+      var id = TK.nodeIdOfContent(this.m_curWindow && this.m_curWindow.nodeContent);
+      if (id == null) { this.removeCurrentWindow(); return; }   // deterministic no-op
+      var cmd = encode(Array.prototype.slice.call(arguments));
+      if (!cmd) { this.removeCurrentWindow(); return; }
+      if (TK.hooks.onCaptureDebug) TK.hooks.onCaptureDebug('capture ' + name + ' ' + JSON.stringify(cmd));
+      TK.lockstep.pendingLocal.push(cmd);
+      this.removeCurrentWindow();
+    };
+  }
+  wrapWindowAction(WCM, 'buyUnit', a => ({ k: 'buy', unitId: a[0] }));
+  wrapWindowAction(WCM, 'buySupplyBuilding', a => ({ k: 'build', type: a[0] }));
+  wrapWindowAction(WCM, 'upgradeKeyNode', () => ({ k: 'upgrade' }));
 };
 
 TK.applyCommand = function (cmd) {
@@ -118154,8 +118254,11 @@ TK._execFrame = function (frame, batch) {
 TK._origProcessScreen = BattleScrProto.processScreen;
 BattleScrProto.processScreen = function (time_step) {
   if (!TK.active || !TK.lockstep.inMatch) return TK._origProcessScreen.call(this, time_step);
-  // lockstep frames are driven by the worker timer below: requestAnimationFrame
-  // is frozen in background tabs, which would stall the whole match
+  // Input latches (wasMoved/buttonWasClicked) expire within a 60fps frame —
+  // polling them at 20tps dropped every click. Pump the game update with dt=0
+  // at rAF rate so hit-tests and UI controllers stay live; dt=0 changes no sim
+  // state, and in background tabs rAF freezing is covered by the worker driver.
+  if (time_step > 0) TK._origProcessScreen.call(this, 0);
 };
 
 // wall-clock driver, immune to background-tab rAF throttling: a dedicated
@@ -118184,6 +118287,22 @@ try {
 } catch (e) {
   setInterval(function () { TK._driveLockstep(); }, 25);
 }
+
+// diagnostics heartbeat: frame progress every 5s while in a match
+TK._hbCount = 0;
+TK._hbLastFrame = -1;
+setInterval(function () {
+  if (!TK.active || !TK.lockstep.inMatch) { TK._hbCount = 0; TK._hbLastFrame = -1; return; }
+  var L = TK.lockstep;
+  var advanced = L.frame - TK._hbLastFrame;
+  TK._hbLastFrame = L.frame;
+  TK._hbCount++;
+  if (TK._hbCount % 2 === 0 && TK.hooks && TK.hooks.onHeartbeat) {
+    TK.hooks.onHeartbeat({ frame: L.frame, advanced: advanced,
+      stalled: advanced < 20,
+      desynced: L.desynced, gold: TK.level ? Math.round(TK.level.player().getGold()) : null });
+  }
+}, 5000);
 
 TK._notice = function (id, text, bg) {
   var el = document.getElementById(id);
@@ -118232,7 +118351,27 @@ TK._onMissionOverForce = function (win) {
   TK.active = false;
 };
 
+// E2E: push a wire command into the local queue exactly like a captured
+// player action (relay pipeline: pendingLocal → TICK → TICK_BATCH → apply)
+TK.test.enqueue = function (cmd) {
+  TK.lockstep.pendingLocal.push(cmd);
+};
+
 } catch (e) { console.warn('[TakeoverNet] bridge disabled:', e); } })();
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 

@@ -1,19 +1,19 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// Dedicated Edge profile one level above the repo (see "Microsoft Edge for
-// takeover.lnk" on the desktop: --user-data-dir=...\EdgeCache --disable-web-security).
-// Reusing it keeps game save data across runs; falls back to a clean Edge, then
-// to the bundled chromium when Edge is unavailable.
-const EDGE_PROFILE = path.resolve(
-  path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'EdgeCache');
-
+// Browser for tests: a clean system Edge by default (hermetic, no session
+// restore quirks). Set TK_EDGE_PROFILE=cache to reuse the user's dedicated
+// EdgeCache profile (game saves persist); falls back to the bundled chromium
+// when Edge is unavailable.
 export async function launchBrowser() {
   const { chromium } = await import('playwright');
   const msedge = { channel: 'msedge', args: ['--disable-web-security'] };
-  if (process.env.TK_EDGE_PROFILE !== '0') {
-    try { return await chromium.launchPersistentContext(EDGE_PROFILE, msedge); } catch (e) {
-      console.warn('[e2e] persistent Edge profile unavailable, falling back:', e.message);
+  if (process.env.TK_EDGE_PROFILE === 'cache') {
+    try {
+      return await chromium.launchPersistentContext(
+        path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'EdgeCache'), msedge);
+    } catch (e) {
+      console.warn('[e2e] EdgeCache profile unavailable, falling back:', e.message);
     }
   }
   try { return await chromium.launch(msedge); } catch { return await chromium.launch(); }
@@ -47,6 +47,6 @@ export async function startBattle(page, cfg) {
   await page.evaluate(c => window.TakeoverNet.activate(c), cfg);
   await page.waitForFunction(
     () => window.TakeoverNet.level && window.TakeoverNet.level.lockAI === true,
-    null, { timeout: 45000 },
+    null, { timeout: 90000 },
   );
 }

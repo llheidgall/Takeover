@@ -32,10 +32,30 @@
   function apply(level, cmd, side) {
     try {
       const G = game();
+      const TK = root.TakeoverNet;
       if (cmd.k === 'buy') {
-        const stat = G.ArmyStat && G.ArmyStat[cmd.unit];
-        const kn = resolveKeyNode(level, cmd.node);
-        if (stat && kn) level.buyUnit(stat, kn);
+        if (cmd.unitId != null) {
+          // race-correct: the node's owner resolves the army state on each page
+          const kn = TK && TK.keyNodeById ? TK.keyNodeById.get(cmd.node) : resolveKeyNode(level, cmd.node);
+          if (kn && G.CombatUnitData) {
+            const cmb = level.seekNodeContentOwner(kn.nodeDescription);
+            const stat = cmb && cmb.getArmyStateByType(G.CombatUnitData.getUnitTypeByID(cmd.unitId));
+            if (stat) level.buyUnit(stat, kn);
+          }
+        } else {
+          const stat = G.ArmyStat && G.ArmyStat[cmd.unit];
+          const kn = resolveKeyNode(level, cmd.node);
+          if (stat && kn) level.buyUnit(stat, kn);
+        }
+      } else if (cmd.k === 'upgrade') {
+        const kn = TK && TK.keyNodeById ? TK.keyNodeById.get(cmd.node) : resolveKeyNode(level, cmd.node);
+        if (kn) {
+          const cmb = level.seekNodeContentOwner(kn.nodeDescription);
+          if (cmb) cmb.upgradeKeyNode(kn);
+        }
+      } else if (cmd.k === 'move') {
+        const sq = level.m_squads && level.m_squads.getObject(cmd.squad);
+        if (sq && G.Position) sq.commandGotoPoint(new G.Position(cmd.x, cmd.y));
       } else if (cmd.k === 'build') {
         const kn = resolveKeyNode(level, cmd.node);
         if (kn) level.buildSupplyBuilding(kn, cmd.type);

@@ -103,16 +103,15 @@ while (Date.now() - t0 < DURATION_MS) {
   const sent = await actor.evaluate(() => {
     const TK = window.TakeoverNet;
     if (!TK.level || !TK.lockstep.inMatch) return false;
-    const mine = [];
     for (const [id, kn] of TK.keyNodeById) {
-      if (TK.descKey(kn.owner) === TK.descKey(TK.level.m_def.player.description)) mine.push(id);
+      if (TK.descKey(kn.owner) === TK.descKey(TK.level.m_def.player.description)) {
+        // NOTE: every state change must go through the relayed command path or
+        // the two sims legitimately diverge
+        TK.test.enqueue({ k: 'buy', unitId: 0, node: id });   // as if the HUD bought it
+        return true;
+      }
     }
-    if (!mine.length) return false;
-    const node = mine[Math.floor(Math.random() * mine.length)];
-    // NOTE: no local gold cheats here — every state change must go through the
-    // relayed command path or the two sims legitimately diverge
-    TK.level.buyUnit(window.__TK_GAME.ArmyStat.GUARDS_T1_W, TK.keyNodeById.get(node));  // captured → relayed
-    return true;
+    return false;
   });
   turn++;
   // every second turn: converge + direct hash comparison (double insurance)

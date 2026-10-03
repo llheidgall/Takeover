@@ -62,23 +62,23 @@ assert.equal(probeB.enemyRace, probeA.race, 'A race appears as B enemy (mirror)'
 assert.deepEqual(probeA.owners, probeB.owners, 'identical node ownership');
 console.log('mirror ok: races', probeA.race, 'vs', probeB.race, ', nodes', probeA.owners.length);
 
-// 6) A captures a buy through the real HUD path → relays via TICK_BATCH → B spawns the squad
+// 6) A buys a unit through the wire path (enqueue → TICK → TICK_BATCH → apply)
 const squadsOn = (page) => page.evaluate(() => {
   let n = 0; const it = window.TakeoverNet.level.getSquadsIterator();
   while (it.hasNext()) { n++; it.next(); }
   return n;
 });
+const beforeA = await squadsOn(pageA);
+const beforeB = await squadsOn(pageB);
 await pageA.evaluate(() => {
   const TK = window.TakeoverNet;
-  TK.level.player().addGold(5000);
-  for (const [, kn] of TK.keyNodeById) {
+  for (const [id, kn] of TK.keyNodeById) {
     if (TK.descKey(kn.owner) === TK.descKey(TK.level.m_def.player.description)) {
-      TK.level.buyUnit(window.__TK_GAME.ArmyStat.GUARDS_T1_W, kn);   // captured → pendingLocal
+      TK.test.enqueue({ k: 'buy', unitId: 0, node: id });   // as if the HUD bought it
       break;
     }
   }
 });
-const beforeB = await squadsOn(pageB);
 // drive one frame on both pages: A sends its TICK (with the buy), B sends an empty TICK
 await pageA.evaluate(() => window.TakeoverNet.lockstep.onFrame(0.05));
 await pageB.evaluate(() => window.TakeoverNet.lockstep.onFrame(0.05));
@@ -91,8 +91,10 @@ await pageB.waitForFunction(n => {
   return c > n;
 }, beforeB, { timeout: 10000 }).catch(() => {});
 const afterB = await squadsOn(pageB);
-console.log('squads on B:', beforeB, '->', afterB);
+const afterA = await squadsOn(pageA);
+console.log('squads on A:', beforeA, '->', afterA, '| on B:', beforeB, '->', afterB);
 assert.ok(afterB > beforeB, 'buy command from A spawned a squad on B via relay');
+assert.ok(afterA > beforeA, 'buy command also spawned the squad on A via relay');
 assert.equal(await pageA.evaluate(() => window.TakeoverNet.lockstep.desynced), false);
 assert.equal(await pageB.evaluate(() => window.TakeoverNet.lockstep.desynced), false);
 

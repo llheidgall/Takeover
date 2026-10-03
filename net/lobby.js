@@ -109,8 +109,13 @@
       send({ type: 'TICK', clientId, frame, actions });
     };
     TK.lockstep.onSendHash = (frame, hash) => send({ type: 'HASH', clientId, frame, hash });
+    TK.hooks.onCaptureDebug = (s) => log('capture: ' + s);
     TK.hooks.onBattleReady = (level) => {
       log('battle ready: lockAI=' + level.lockAI + ' nodes=' + (TK.keyNodeById ? TK.keyNodeById.size : '?') + ' frame=' + TK.lockstep.frame);
+    };
+    TK.hooks.onHeartbeat = (hb) => {
+      log('heartbeat frame=' + hb.frame + ' (+' + hb.advanced + ')' +
+        (hb.stalled ? ' SIM FROZEN' : '') + (hb.desynced ? ' DESYNCED' : '') + ' gold=' + hb.gold);
     };
     TK.hooks.onMissionOver = (win) => {
       log('mission over -> sending MATCH_END ' + (win ? 'win' : 'lose'));
@@ -248,10 +253,12 @@
   // 每个页面实例一个稳定的 clientId，JOIN 后服务器回 PLAYER_JOINED 确认
   clientId = 'p' + Math.random().toString(36).slice(2, 10);
 
-  // forward page-level failures to the server console too
-  window.addEventListener('error', e => log('PAGE ERROR: ' + e.message + ' @' + (e.filename || '').split('/').pop() + ':' + e.lineno));
+  // forward page-level failures to the server console too (with stack)
+  window.addEventListener('error', e => log('PAGE ERROR: ' + e.message + ' @' + (e.filename || '').split('/').pop() + ':' + e.lineno +
+    (e.error && e.error.stack ? '\nSTACK: ' + String(e.error.stack).slice(0, 1500) : '')));
   window.addEventListener('unhandledrejection', e =>
-    log('PROMISE REJECTION: ' + (e.reason && e.reason.message ? e.reason.message : e.reason)));
+    log('PROMISE REJECTION: ' + (e.reason && e.reason.message ? e.reason.message : e.reason) +
+      (e.reason && e.reason.stack ? '\nSTACK: ' + String(e.reason.stack).slice(0, 1500) : '')));
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', buildUI);
   else buildUI();
