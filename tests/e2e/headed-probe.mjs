@@ -1,6 +1,7 @@
 import { startServer } from '../../server/server.js';
 import { openPage, launchBrowser } from './helpers.mjs';
 import { fileURLToPath } from 'node:url';
+import assert from 'node:assert';
 
 // Validation probe for the five playtest issues: mirror ownership (#1/#2),
 // companyId passthrough (#4), spell unlock (#5). Pause suppression (#3) is
@@ -57,15 +58,15 @@ console.log('B:', JSON.stringify(snapB));
 
 // #1/#2: the two players must control DISJOINT node sets, and together own all owned nodes
 const overlap = snapA.mineNodes.filter(id => snapB.mineNodes.includes(id));
-assert = (await import('node:assert')).default;
 assert.ok(snapA.mineNodes.length > 0, 'A controls at least one node');
 assert.ok(snapB.mineNodes.length > 0, 'B controls at least one node');
 assert.deepEqual(overlap, [], 'A and B must not control the same nodes');
 assert.equal(snapA.companyId, snapB.companyId, 'companyId identical (host relayed)');
 assert.equal(snapA.race !== snapB.race, true, 'mirrored races differ');
 
-// #5: both pages have usable spells after the unlock
-assert.ok(snapA.spells > 0 || snapB.spells >= 0, 'spell query ran');
+// #5: both pages have usable spells after the unlock/lend
+assert.ok(snapA.spells > 0, 'A has spells');
+assert.ok(snapB.spells > 0, 'B has spells (lent from the shared company data)');
 
 // ownership-filtered squad move: on A, enqueue a move of a FOREIGN squad (simulating
 // a click on the enemy army) must be BLOCKED by the bridge (no pendingLocal entry)

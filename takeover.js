@@ -117900,9 +117900,21 @@ BattleScrProto.initBattleBlock = function () {
   TK.level = this.m_gameBattle.m_level;
   TK.level.lockAI = true;                   // suppress scripted enemy AI (same mechanism tutorials use)
   // the tutorial normally unlocks the player's spells; net battles skip the
-  // tutorial, so unlock explicitly (both pages do this for their own player)
+  // tutorial, so unlock explicitly. The mirrored enemy combotant usually has
+  // NO spells configured — lend the canonical set from the other combatant
+  // (derived from the same shared company data on both pages).
   try {
-    this.m_gameBattle.m_spells = TK.level.player().getSpells();
+    var spells = TK.level.player().getSpells();
+    var usable = spells ? spells.filter(function (s) { return s != null; }).length : 0;
+    if (!usable) {
+      var other = TK.level.m_def.enemyPlayers[0];
+      var otherSpells = other && other.getSpells ? other.getSpells() : null;
+      if (otherSpells && otherSpells.filter(function (s) { return s != null; }).length) {
+        TK.level.player().__setSpells(otherSpells);
+        spells = otherSpells;
+      }
+    }
+    this.m_gameBattle.m_spells = spells;
     this.m_gameBattle.unlockAllSpell(true);
   } catch (e) { console.warn('[TakeoverNet] spell unlock failed', e); }
   TK._wireCapture();
@@ -118406,6 +118418,8 @@ TK.test.getCompanyId = function () {
 };
 
 } catch (e) { console.warn('[TakeoverNet] bridge disabled:', e); } })();
+
+
 
 
 
