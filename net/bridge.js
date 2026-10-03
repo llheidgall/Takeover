@@ -30,6 +30,14 @@ TK.activate = function (cfg) {
   }, cfg.startInMs || 3000);
 };
 
+// ---- no auto-pause during net matches: focusing the other browser fires a
+// stage "deactivate", which GameApp turns into a pause screen ----
+var origOnDeactivate = GameApp.prototype.OnDeactivate;
+GameApp.prototype.OnDeactivate = function (e) {
+  if (TK.active && TK.lockstep && TK.lockstep.inMatch) return;
+  return origOnDeactivate.call(this, e);
+};
+
 // ---- patch 1: battle init (race mirror + lockAI + no tutorial) ----
 var BattleScrProto = ui_BattleScr.prototype;
 var origInitBattleBlock = BattleScrProto.initBattleBlock;
@@ -41,7 +49,13 @@ BattleScrProto.initBattleBlock = function () {
   batDef.resManager = this.m_def.resManager;
   batDef.mouseDeveice = this.m_def.mouseDev;
   batDef.keyboardDevice = this.m_def.keyboardDev;
-  var lvlInf = data_LevelInfo.create(this.m_def.profile.selectedCompany().info().id(), this.m_levelNum);
+  // both clients must derive the combatants from the SAME company (race,
+  // upgrades, spells) — the host's companyId travels in matchConfig; local
+  // saves differ per browser and would desync unit stats
+  var companyId = (TK.matchConfig && TK.matchConfig.companyId != null)
+    ? TK.matchConfig.companyId
+    : this.m_def.profile.selectedCompany().info().id();
+  var lvlInf = data_LevelInfo.create(companyId, this.m_levelNum);
   batDef.levelNum = this.m_levelNum;
   batDef.levelUID = lvlInf.getLevelUID();
   var localPlayer = this.m_def.profile.selectedCompany().createPlayer(lvlInf);
@@ -64,6 +78,12 @@ BattleScrProto.initBattleBlock = function () {
   TK.battleScr = this;
   TK.level = this.m_gameBattle.m_level;
   TK.level.lockAI = true;                   // suppress scripted enemy AI (same mechanism tutorials use)
+  // the tutorial normally unlocks the player's spells; net battles skip the
+  // tutorial, so unlock explicitly (both pages do this for their own player)
+  try {
+    this.m_gameBattle.m_spells = TK.level.player().getSpells();
+    this.m_gameBattle.unlockAllSpell(true);
+  } catch (e) { console.warn('[TakeoverNet] spell unlock failed', e); }
   TK._wireCapture();
   if (TK.hooks.onBattleReady) TK.hooks.onBattleReady(TK.level);
 };
@@ -221,7 +241,9 @@ TK._wireCapture = function () {
 
   // player squad moves: sendSquadTo is also used by spell effects (they send a
   // squad to its own position) — filter those out so they run natively on both
-  // pages instead of being relayed as "player commands"
+  // pages instead of being relayed as "player commands". Moves of squads the
+  // local player does not own are neutralized deterministically: each player
+  // can only command their own army.
   wrap(level_Level.prototype, 'sendSquadTo', function (self, orig, a) {
     var sq = a[0], pos = a[1];
     var internal = false;
@@ -230,6 +252,12 @@ TK._wireCapture = function () {
       var t = TK._pt(pos);
       internal = Math.abs(own.x - t.x) < 0.5 && Math.abs(own.y - t.y) < 0.5;
     } catch (e) { }
+    var mine = false;
+    try { mine = TK.descKey(sq.getOwner()) === TK.descKey(TK.level.player().description); } catch (e) { }
+    if (!internal && !mine && TK.active && TK.lockstep.inMatch) {
+      if (TK.hooks.onCaptureDebug) TK.hooks.onCaptureDebug('blocked move of foreign squad ' + TK._squadId(sq));
+      return true;                                // deterministic no-op on every page
+    }
     var cmd = (!TK.applyingRemote && TK.active && TK.level && !internal && sq && pos)
       ? { k: 'move', squad: TK._squadId(sq), x: TK._pt(pos).x, y: TK._pt(pos).y } : null;
     if (cmd && cmd.squad != null && TK.lockstep.inMatch) { TK.lockstep.pendingLocal.push(cmd); return true; }
@@ -543,4 +571,15 @@ TK._onMissionOverForce = function (win) {
 // player action (relay pipeline: pendingLocal → TICK → TICK_BATCH → apply)
 TK.test.enqueue = function (cmd) {
   TK.lockstep.pendingLocal.push(cmd);
+};
+
+// the campaign company the local save would play (id passed to
+// data_LevelInfo.create); the lobby relays the HOST's id so both pages build
+// identical combatants regardless of their local saves
+TK.test.getCompanyId = function () {
+  try {
+    var prof = GameApp.gm_ctx_ && GameApp.gm_ctx_.profile;
+    var c = prof && prof.selectedCompany();
+    return c && c.info() ? c.info().id() : null;
+  } catch (e) { return null; }
 };

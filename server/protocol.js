@@ -43,6 +43,7 @@ export function createRoom(id, mode, code = null) {
     code,
     mode,
     levelId: 0,
+    companyId: null,
     clients: new Map(),
     readyCount: 0,
     started: false,
@@ -64,8 +65,8 @@ export function handleMessage(room, msg, broadcast) {
       room.readyCount++;
       if (room.readyCount === room.clients.size && room.clients.size === 2) {
         room.started = true;
-        broadcast({ type: 'GAME_START', seed: room.seed, levelId: room.levelId, startInMs: 3000,
-          clients: Array.from(room.clients.keys()) });
+        broadcast({ type: 'GAME_START', seed: room.seed, levelId: room.levelId, companyId: room.companyId,
+          startInMs: 3000, clients: Array.from(room.clients.keys()) });
       }
     }
   }

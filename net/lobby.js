@@ -121,8 +121,8 @@
       log('mission over -> sending MATCH_END ' + (win ? 'win' : 'lose'));
       send({ type: 'MATCH_END', clientId, result: win ? 'win' : 'lose' });
     };
-    log('activating battle levelId=' + msg.levelId + ' team=' + team + ' in ' + (msg.startInMs || 3000) + 'ms');
-    TK.activate({ levelId: msg.levelId, team, seed: msg.seed, startInMs: msg.startInMs || 3000 });
+    log('activating battle levelId=' + msg.levelId + ' team=' + team + ' companyId=' + msg.companyId + ' in ' + (msg.startInMs || 3000) + 'ms');
+    TK.activate({ levelId: msg.levelId, team, seed: msg.seed, companyId: msg.companyId, startInMs: msg.startInMs || 3000 });
     // watchdog: the reported "ready but game never starts" symptom — bark if the battle didn't come up
     setTimeout(() => {
       if (TK.lockstep.inMatch && !TK.level) {
@@ -144,6 +144,10 @@
     el.querySelector('.tk-result-text').textContent = result === 'win' ? '胜利！' : '失败…';
     el.querySelector('.tk-result-box').className = 'tk-result-box ' + (result === 'win' ? 'tk-win' : 'tk-lose');
     el.style.display = 'flex';
+  }
+
+  function myCompanyId() {
+    try { return window.TakeoverNet && window.TakeoverNet.test ? window.TakeoverNet.test.getCompanyId() : null; } catch (e) { return null; }
   }
 
   // ---------- UI ----------
@@ -215,9 +219,9 @@
       myName = ui.name.value.trim() || '玩家';
       const code = genCode();
       connect();
-      const go = () => send({ type: 'JOIN', clientId, roomCode: code, name: myName });
+      const go = () => send({ type: 'JOIN', clientId, roomCode: code, name: myName, companyId: myCompanyId() });
       if (ws.readyState === 0) ws.addEventListener('open', go, { once: true }); else go();
-      log('creating room ' + code + ' as ' + myName);
+      log('creating room ' + code + ' as ' + myName + ' companyId=' + myCompanyId());
       status('创建房间中…');
     };
 
@@ -226,7 +230,7 @@
       if (!/^[A-Z0-9]{4}$/.test(code)) { status('请输入 4 位房间码'); return; }
       myName = ui.name.value.trim() || '玩家';
       connect();
-      const go = () => send({ type: 'JOIN', clientId, roomCode: code, name: myName });
+      const go = () => send({ type: 'JOIN', clientId, roomCode: code, name: myName, companyId: myCompanyId() });
       if (ws.readyState === 0) ws.addEventListener('open', go, { once: true }); else go();
       log('joining room ' + code + ' as ' + myName);
       status('加入房间中…');

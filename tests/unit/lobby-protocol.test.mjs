@@ -154,6 +154,23 @@ test('room code flow: create, join, full error, lobby broadcast, ready -> start'
   srv.close();
 });
 
+test('GAME_START carries the creator companyId; late joiner cannot override', async () => {
+  const srv = await startServer({ rootDir: root, port: 0 });
+  const a = await dial(srv.port), b = await dial(srv.port);
+  a.ws.send(JSON.stringify({ type: 'JOIN', clientId: 'c1', roomCode: 'CMP1', companyId: 7 }));
+  await nextMsg(a, 'PLAYER_JOINED');
+  b.ws.send(JSON.stringify({ type: 'JOIN', clientId: 'c2', roomCode: 'CMP1', companyId: 99 }));
+  await nextMsg(b, 'PLAYER_JOINED');
+  a.ws.send(JSON.stringify({ type: 'READY', clientId: 'c1', mode: 'pvp' }));
+  b.ws.send(JSON.stringify({ type: 'READY', clientId: 'c2', mode: 'pvp' }));
+  const s1 = await nextMsg(a, 'GAME_START'), s2 = await nextMsg(b, 'GAME_START');
+  assert.equal(s1.companyId, 7, 'host companyId wins');
+  assert.equal(s2.companyId, 7);
+  a.ws.close(); b.ws.close();
+  await wait(50);
+  srv.close();
+});
+
 test('joining a started room by code yields ALREADY_PLAYING error', async () => {
   const srv = await startServer({ rootDir: root, port: 0 });
   const a = await dial(srv.port), b = await dial(srv.port), c = await dial(srv.port);

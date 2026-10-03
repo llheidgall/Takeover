@@ -93,6 +93,7 @@ export function startServer({ rootDir, port = 8080 }) {
             log(`JOIN ${clientId} auto-match -> room ${roomId}`);
           }
           room.clients.set(clientId, { id: clientId, ready: false, name: String(msg.name || '').slice(0, 12) });
+          if (msg.companyId != null && room.companyId == null) room.companyId = msg.companyId;   // creator's company wins
           ws.roomBroadcast = (payload) => {
             if (payload.type !== 'TICK_BATCH' && payload.type !== 'HASH') {
               log(`room ${roomId} -> ${payload.type}`,
