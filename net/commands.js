@@ -54,11 +54,40 @@
           if (cmb) cmb.upgradeKeyNode(kn);
         }
       } else if (cmd.k === 'move') {
-        const sq = level.m_squads && level.m_squads.getObject(cmd.squad);
+        // the squad description is an object reference that does not survive
+        // the JSON relay — resolve by matching the squad's current position
+        // (deterministically synced), falling back to the direct map lookup
+        let sq = null;
+        try { sq = level.m_squads && level.m_squads.getObject(cmd.squad); } catch (e) { }
+        if (!sq && cmd.x0 != null) {
+          const it = level.getSquadsIterator();
+          while (it.hasNext()) {
+            const cand = it.next();
+            try {
+              const p = cand.getMainUnit().getPosition();
+              const px = p.x != null ? p.x : p.get_x();
+              const py = p.y != null ? p.y : p.get_y();
+              if (Math.abs(px - cmd.x0) < 2 && Math.abs(py - cmd.y0) < 2) { sq = cand; break; }
+            } catch (e) { }
+          }
+        }
         if (sq && G.Position) sq.commandGotoPoint(new G.Position(cmd.x, cmd.y));
       } else if (cmd.k === 'build') {
-        const kn = resolveKeyNode(level, cmd.node);
-        if (kn) level.buildSupplyBuilding(kn, cmd.type);
+        // cmd.node is either a keynode id or a build-place descriptor
+        // (descKey of its nodeDescription); the game API takes the BuildPlace
+        let place = null;
+        if (TK && TK.descKey && level.getBuildPlace) {
+          const it = level.getBuildPlace().getStorageIterator();
+          while (it.hasNext()) {
+            const bp = it.next();
+            try { if (TK.descKey(bp.nodeDescription) === cmd.node) { place = bp; break; } } catch (e) { }
+          }
+        }
+        if (place) level.buildSupplyBuilding(place, cmd.type);
+        else {
+          const kn = resolveKeyNode(level, cmd.node);
+          if (kn) level.buildSupplyBuilding(kn, cmd.type);
+        }
       } else if (cmd.k === 'spell') {
         const info = G.SpellData.getSpellInfo(cmd.id);
         const sd = new G.SpellData(info, sideOf(level, side).bonuses);

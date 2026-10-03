@@ -79,17 +79,14 @@ await pageA.evaluate(() => {
     }
   }
 });
-// drive one frame on both pages: A sends its TICK (with the buy), B sends an empty TICK
-await pageA.evaluate(() => window.TakeoverNet.lockstep.onFrame(0.05));
-await pageB.evaluate(() => window.TakeoverNet.lockstep.onFrame(0.05));
-// server echoes TICK_BATCH to both → drive again to execute the frame
-await pageA.evaluate(() => window.TakeoverNet.lockstep.onFrame(0.05));
-await pageB.evaluate(() => window.TakeoverNet.lockstep.onFrame(0.05));
-await pageB.waitForFunction(n => {
+// the worker driver runs the match; wait until BOTH pages have applied the buy
+const waitSquad = (page, base) => page.waitForFunction(n => {
   let c = 0; const it = window.TakeoverNet.level.getSquadsIterator();
   while (it.hasNext()) { c++; it.next(); }
   return c > n;
-}, beforeB, { timeout: 10000 }).catch(() => {});
+}, base, { timeout: 15000 });
+await waitSquad(pageA, beforeA);
+await waitSquad(pageB, beforeB);
 const afterB = await squadsOn(pageB);
 const afterA = await squadsOn(pageA);
 console.log('squads on A:', beforeA, '->', afterA, '| on B:', beforeB, '->', afterB);

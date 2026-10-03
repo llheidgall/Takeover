@@ -118009,13 +118009,20 @@ TK.descKey = function (desc) {
   try { return desc.m_key + '#' + desc.m_index; } catch (e) { return String(desc); }
 };
 
-// resolve a clicked NodeContent / BuildPlace (identified by nodeDescription)
-// to the parser node id used on the wire
+// resolve a clicked NodeContent / BuildPlace to a stable wire id. KeyNodes use
+// the parser-node id map; other contents (build places) carry their own
+// nodeDescription string, which is parser-derived and identical on both pages.
 TK.nodeIdOfContent = function (content) {
-  if (!content || !TK.nodeIdByDescKey) return null;
+  if (!content) return null;
   try {
-    var id = TK.nodeIdByDescKey.get(TK.descKey(content.nodeDescription));
-    if (id != null) return id;
+    var desc = content.nodeDescription != null ? content.nodeDescription : content.description;
+    var key = TK.descKey(desc);
+    if (key == null) return null;
+    if (TK.nodeIdByDescKey) {
+      var id = TK.nodeIdByDescKey.get(key);
+      if (id != null) return id;
+    }
+    return key;                        // parser-stable descriptor (build places etc.)
   } catch (e) { }
   return TK.nodeIdByKeyNode.get(content) != null ? TK.nodeIdByKeyNode.get(content) : null;
 };
@@ -118029,8 +118036,10 @@ TK._pt = function (p) {
 };
 
 TK._squadId = function (sq) {
+  try { if (sq.getDescription != null) return sq.getDescription(); } catch (e) { }
   try { if (sq.get_description != null) return sq.get_description(); } catch (e) { }
   try { if (sq.description != null) return sq.description; } catch (e) { }
+  try { if (sq.m_description != null) return sq.m_description; } catch (e) { }
   return null;
 };
 
@@ -118092,7 +118101,7 @@ TK._wireCapture = function () {
       return true;                                // deterministic no-op on every page
     }
     var cmd = (!TK.applyingRemote && TK.active && TK.level && !internal && sq && pos)
-      ? { k: 'move', squad: TK._squadId(sq), x: TK._pt(pos).x, y: TK._pt(pos).y } : null;
+      ? { k: 'move', squad: TK._squadId(sq), x0: own.x, y0: own.y, x: TK._pt(pos).x, y: TK._pt(pos).y } : null;
     if (cmd && cmd.squad != null && TK.lockstep.inMatch) { TK.lockstep.pendingLocal.push(cmd); return true; }
     var r = orig.apply(self, a);
     if (cmd && cmd.squad != null && TK.hooks.onCommand) TK.hooks.onCommand(cmd);
@@ -118140,7 +118149,8 @@ TK._wireCapture = function () {
   // node-window player actions. Cards dispatch EITHER via saveAction→apllyAction
   // OR directly to these manager methods — wrapping the manager methods covers
   // both paths at one boundary. Deferred commands close the window (the player
-  // sees the same dismiss as a native buy).
+  // sees the same dismiss as a native buy). Every command is stamped with the
+  // node the open window belongs to (buyUnit/build/upgrade all need it).
   var WCM = hud_WindowContentManager.prototype;
   function wrapWindowAction(proto, name, encode) {
     var orig = proto[name];
@@ -118150,6 +118160,7 @@ TK._wireCapture = function () {
       if (id == null) { this.removeCurrentWindow(); return; }   // deterministic no-op
       var cmd = encode(Array.prototype.slice.call(arguments));
       if (!cmd) { this.removeCurrentWindow(); return; }
+      cmd.node = id;
       if (TK.hooks.onCaptureDebug) TK.hooks.onCaptureDebug('capture ' + name + ' ' + JSON.stringify(cmd));
       TK.lockstep.pendingLocal.push(cmd);
       this.removeCurrentWindow();
@@ -118418,6 +118429,10 @@ TK.test.getCompanyId = function () {
 };
 
 } catch (e) { console.warn('[TakeoverNet] bridge disabled:', e); } })();
+
+
+
+
 
 
 
