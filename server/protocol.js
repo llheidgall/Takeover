@@ -45,6 +45,7 @@ export function createRoom(id, mode, code = null) {
     levelId: 0,
     companyId: null,
     companyXp: null,
+    levels: null,
     clients: new Map(),
     readyCount: 0,
     started: false,

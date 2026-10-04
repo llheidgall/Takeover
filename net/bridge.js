@@ -26,10 +26,17 @@ TK.activate = function (cfg) {
   TK.matchConfig = cfg; TK.active = true;
   setTimeout(function () {
     try {
+      // levelId encodes campaign+mission (companyId*10 + levelNum, 0..29);
+      // the chosen campaign dictates the combatants on BOTH pages — force the
+      // same company selected before createPlayer so differing local saves
+      // (race/upgrades) cannot desync the sims
+      var campId = Math.floor(cfg.levelId / 10), levelNum = cfg.levelId % 10;
+      cfg.companyId = campId;
+      try { GameApp.gm_ctx_.profile.setSelectedCompany(campId); } catch (e) { console.warn('[TakeoverNet] selectCompany failed', e); }
       // align company XP with the host BEFORE createPlayer (unit stats and
       // upgrade unlocks derive from it; different browser saves would desync)
       if (cfg.companyXp != null) TK.test.alignCompanyXp(cfg.companyXp);
-      GameApp.instance().CreateBattleScr(cfg.levelId);
+      GameApp.instance().CreateBattleScr(levelNum);
     } catch (e) { console.error('[TakeoverNet] deep start failed', e); TK.active = false; }
   }, cfg.startInMs || 3000);
 };
@@ -64,12 +71,12 @@ BattleScrProto.initBattleBlock = function () {
   batDef.levelUID = lvlInf.getLevelUID();
   var localPlayer = this.m_def.profile.selectedCompany().createPlayer(lvlInf);
   var enemies = lvlInf.createEnemyPlayers();
-  if (TK.matchConfig.team === 1) {          // guest plays the level's enemy side
-    batDef.player = enemies[0];
-    batDef.enemyPlayers = [localPlayer];
-  } else {
-    batDef.player = localPlayer;
-    batDef.enemyPlayers = [enemies[0]];
+  if (TK.matchConfig.team === 1) {          // guest plays the level's first enemy;
+    batDef.player = enemies[0];             // EVERY combatant stays registered —
+    batDef.enemyPlayers = [localPlayer].concat(enemies.slice(1)); // multi-enemy
+  } else {                                  // levels resolve node owners by race
+    batDef.player = localPlayer;            // (seekCombotantByRace) and crash
+    batDef.enemyPlayers = enemies;          // on missing combatants
   }
   batDef.refHintLayer = new hud_item_HintLayer();
   ui_BattleScr.game_panel_c_.addChild(batDef.refHintLayer.image());
@@ -688,4 +695,20 @@ TK.test.alignCompanyXp = function (xp) {
     if (c && c.xp() !== xp) { c.set_xp(xp); return 'aligned:' + Math.round(c.xp()); }
     return 'already:' + (c ? Math.round(c.xp()) : 'no-company');
   } catch (e) { return 'ERR:' + e.message; }
+};
+
+// every campaign level (3 companies x 10 missions), id encodes
+// companyId*10 + levelNum, for the lobby's level dropdown
+TK.test.getLevelList = function () {
+  var out = [];
+  for (var cid = 0; cid < 3; cid++) {
+    for (var i = 0; i < 10; i++) {
+      var li = data_LevelInfo.create(cid, i);
+      if (li == null) continue;
+      var name = null;
+      try { name = li.getMissionCaption(); } catch (e) { }
+      out.push({ id: cid * 10 + i, name: '战役' + (cid + 1) + '·' + ((name && String(name).length) ? String(name) : ('关卡 ' + (i + 1))) });
+    }
+  }
+  return out;
 };

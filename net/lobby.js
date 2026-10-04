@@ -51,6 +51,7 @@
         log('LOBBY code=' + msg.code + ' state=' + msg.state + ' players=[' +
           msg.players.map(p => (p.name || p.clientId) + (p.ready ? '*ready' : '')).join(', ') + ']');
         roomCode = msg.code;
+        if (msg.levels && ui.levelSel) renderLevels(msg.levels);
         renderPlayers(msg.players, msg.state);
         break;
       case 'LEVEL_SET':
@@ -158,6 +159,16 @@
   function myCompanyXp() {
     try { return window.TakeoverNet && window.TakeoverNet.test ? window.TakeoverNet.test.getCompanyXp() : null; } catch (e) { return null; }
   }
+  function myLevels() {
+    try { return window.TakeoverNet && window.TakeoverNet.test ? window.TakeoverNet.test.getLevelList() : null; } catch (e) { return null; }
+  }
+  // rebuild the level dropdown from a relayed/fetched list, keeping selection
+  function renderLevels(levels) {
+    if (!ui.levelSel || !levels || !levels.length) return;
+    const cur = ui.levelSel.value;
+    ui.levelSel.innerHTML = levels.map(l => `<option value="${l.id}">${l.id + 1}. ${l.name}</option>`).join('');
+    if (cur && levels.some(l => String(l.id) === cur)) ui.levelSel.value = cur;
+  }
 
   // ---------- UI ----------
   function status(text) { if (ui.status) ui.status.textContent = text; }
@@ -196,7 +207,7 @@
           <button class="tk-join tk-ghost">加入</button>
         </div>
         <div>房间码: <span class="tk-code">----</span></div>
-        <select class="tk-level">${LEVELS.map(l => `<option value="${l.id}">${l.id}. ${l.name}</option>`).join('')}</select>
+        <select class="tk-level">${(myLevels() || LEVELS).map(l => `<option value="${l.id}">${l.id + 1}. ${l.name}</option>`).join('')}</select>
         <ul class="tk-players"></ul>
         <button class="tk-ready-btn">准备</button>
         <button class="tk-leave tk-ghost">退出</button>
@@ -228,7 +239,7 @@
       myName = ui.name.value.trim() || '玩家';
       const code = genCode();
       connect();
-      const go = () => send({ type: 'JOIN', clientId, roomCode: code, name: myName, companyId: myCompanyId(), companyXp: myCompanyXp() });
+      const go = () => send({ type: 'JOIN', clientId, roomCode: code, name: myName, companyId: myCompanyId(), companyXp: myCompanyXp(), levels: myLevels() });
       if (ws.readyState === 0) ws.addEventListener('open', go, { once: true }); else go();
       log('creating room ' + code + ' as ' + myName + ' companyId=' + myCompanyId());
       status('创建房间中…');
@@ -239,7 +250,7 @@
       if (!/^[A-Z0-9]{4}$/.test(code)) { status('请输入 4 位房间码'); return; }
       myName = ui.name.value.trim() || '玩家';
       connect();
-      const go = () => send({ type: 'JOIN', clientId, roomCode: code, name: myName, companyId: myCompanyId(), companyXp: myCompanyXp() });
+      const go = () => send({ type: 'JOIN', clientId, roomCode: code, name: myName, companyId: myCompanyId(), companyXp: myCompanyXp(), levels: myLevels() });
       if (ws.readyState === 0) ws.addEventListener('open', go, { once: true }); else go();
       log('joining room ' + code + ' as ' + myName);
       status('加入房间中…');

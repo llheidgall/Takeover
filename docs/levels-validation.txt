@@ -1,0 +1,33 @@
+level list: [{"id":0,"name":"战役1·帝国再临"},{"id":1,"name":"战役1·复仇"},{"id":2,"name":"战役1·进军大陆"},{"id":3,"name":"战役1·清除叛徒"},{"id":4,"name":"战役1·西港风暴"},{"id":5,"name":"战役1·帝国之域"},{"id":6,"name":"战役1·血战到底"},{"id":7,"name":"战役1·亡灵帝国的重生！"},{"id":8,"name":"战役1·追击余孽"},{"id":9,"name":"战役1·最后一战"},{"id":10,"name":"战役2·还没结束！"},{"id":11,"name":"战役2·复仇"},{"id":12,"name":"战役2·向东进发"},{"id":13,"name":"战役2·驯服亡灵"},{"id":14,"name":"战役2·分而治之"},{"id":15,"name":"战役2·富饶的北境"},{"id":16,"name":"战役2·黑暗秘密"},{"id":17,"name":"战役2·复兴"},{"id":18,"name":"战役2·神教的湮灭"},{"id":19,"name":"战役2·角逐黑暗"},{"id":20,"name":"战役3·世界尽头"},{"id":21,"name":"战役3·帝国终焉"},{"id":22,"name":"战役3·敌人还是朋友？"},{"id":23,"name":"战役3·新瘟疫"},{"id":24,"name":"战役3·光与魔法"},{"id":25,"name":"战役3·解药"},{"id":26,"name":"战役3·闭合循环"},{"id":27,"name":"战役3·驱赶亡灵"},{"id":28,"name":"战役3·追捕部落"},{"id":29,"name":"战役3·谁是王者"}]
+L0 战役1·帝国再临: OK - hash == (c55f062a/c55f062a) desync=false errs=0
+L1 战役1·复仇: OK - hash == (36508a02/36508a02) desync=false errs=0
+L2 战役1·进军大陆: OK - hash == (25710398/25710398) desync=false errs=0
+L3 战役1·清除叛徒: OK - hash == (2bcfef5/2bcfef5) desync=false errs=0
+L4 战役1·西港风暴: OK - hash == (1918b481/1918b481) desync=false errs=0
+L5 战役1·帝国之域: OK - hash == (d0a77a6/d0a77a6) desync=false errs=0
+L6 战役1·血战到底: OK - hash == (59536b1d/59536b1d) desync=false errs=0
+L7 战役1·亡灵帝国的重生！: OK - hash == (9b72f886/9b72f886) desync=false errs=0
+L8 战役1·追击余孽: OK - hash == (3478f9c/3478f9c) desync=false errs=0
+L9 战役1·最后一战: OK - hash == (d224f6dc/d224f6dc) desync=false errs=0
+L10 战役2·还没结束！: OK - hash == (beacce5b/beacce5b) desync=false errs=0
+L11 战役2·复仇: OK - hash == (ac1ab0bd/ac1ab0bd) desync=false errs=0
+L12 战役2·向东进发: OK - hash == (8d63eabf/8d63eabf) desync=false errs=0
+L13 战役2·驯服亡灵: OK - hash == (3363130a/3363130a) desync=false errs=0
+L14 战役2·分而治之: OK - hash == (e510f72f/e510f72f) desync=false errs=0
+L15 战役2·富饶的北境: OK - hash == (78854ff8/78854ff8) desync=false errs=0
+L16 战役2·黑暗秘密: OK - hash == (8aa5d246/8aa5d246) desync=false errs=0
+L17 战役2·复兴: OK - hash == (4a2634ba/4a2634ba) desync=false errs=0
+L18 战役2·神教的湮灭: OK - hash == (a93d3f22/a93d3f22) desync=false errs=0
+L19 战役2·角逐黑暗: OK - hash == (d332045f/d332045f) desync=false errs=0
+L20 战役3·世界尽头: OK - hash == (c4039f02/c4039f02) desync=false errs=0
+L21 战役3·帝国终焉: OK - hash == (f59a3d5a/f59a3d5a) desync=false errs=0
+L22 战役3·敌人还是朋友？: OK - hash == (67503903/67503903) desync=false errs=0
+L23 战役3·新瘟疫: OK - hash == (fd3ca4db/fd3ca4db) desync=false errs=0
+L24 战役3·光与魔法: OK - hash == (76e6779/76e6779) desync=false errs=0
+L25 战役3·解药: OK - hash == (9b8226f8/9b8226f8) desync=false errs=0
+L26 战役3·闭合循环: OK - hash == (1e0614c/1e0614c) desync=false errs=0
+L27 战役3·驱赶亡灵: OK - hash == (defef435/defef435) desync=false errs=0
+L28 战役3·追捕部落: OK - hash == (b0453295/b0453295) desync=false errs=0
+L29 战役3·谁是王者: OK - hash == (162aedba/162aedba) desync=false errs=0
+PLAYABLE LEVELS: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29]
+BROKEN LEVELS: []

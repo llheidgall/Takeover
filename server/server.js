@@ -39,7 +39,7 @@ export function startServer({ rootDir, port = 8080 }) {
 
   const broadcastLobby = (room) => {
     const payload = { type: 'LOBBY', code: room.code, state: room.started ? 'playing' : 'waiting',
-      levelId: room.levelId,
+      levelId: room.levelId, levels: room.levels || undefined,
       players: Array.from(room.clients.values()).map(c => ({ clientId: c.id, name: c.name || '', ready: !!c.ready })) };
     room.clients.forEach((_, cid) => {
       const target = Array.from(wss.clients).find(c => c.clientId === cid);
@@ -95,6 +95,7 @@ export function startServer({ rootDir, port = 8080 }) {
           room.clients.set(clientId, { id: clientId, ready: false, name: String(msg.name || '').slice(0, 12) });
           if (msg.companyId != null && room.companyId == null) room.companyId = msg.companyId;   // creator's company wins
           if (msg.companyXp != null && room.companyXp == null) room.companyXp = msg.companyXp;
+          if (Array.isArray(msg.levels) && msg.levels.length && room.levels == null) room.levels = msg.levels.slice(0, 30);
           ws.roomBroadcast = (payload) => {
             if (payload.type !== 'TICK_BATCH' && payload.type !== 'HASH') {
               log(`room ${roomId} -> ${payload.type}`,

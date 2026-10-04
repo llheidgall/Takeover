@@ -3,10 +3,9 @@ import { openPage, launchBrowser } from './helpers.mjs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import os from 'node:os';
-import assert from 'node:assert';
 
-// Minimal isolation: enqueue a normalized build command, watch the relay and
-// the apply, and check whether the build place type changes on both pages.
+// Per-level multiplayer validation: for EVERY campaign level, activate on two
+// pages (team 0 / team 1), wait for both battles, settle, compare state hashes.
 process.env.TK_EDGE_PROFILE = '0';
 const srv = await startServer({ rootDir: fileURLToPath(new URL('../..', import.meta.url)), port: 0 });
 const { chromium } = await import('playwright');
@@ -17,76 +16,51 @@ const browser = await chromium.launchPersistentContext(
 const { page: pageA } = await openPage(browser, srv.port);
 const { page: pageB } = await openPage(browser, srv.port);
 
-await pageA.click('#tk-lobby .tk-open-btn');
-await pageA.fill('#tk-lobby .tk-name', '甲');
-await pageA.click('#tk-lobby .tk-create');
-await pageA.waitForFunction(() => /^[A-Z0-9]{4}$/.test(document.querySelector('#tk-lobby .tk-code').textContent), null, { timeout: 5000 });
-const code = await pageA.evaluate(() => document.querySelector('#tk-lobby .tk-code').textContent);
-await pageB.click('#tk-lobby .tk-open-btn');
-await pageB.fill('#tk-lobby .tk-name', '乙');
-await pageB.fill('#tk-lobby .tk-join-code', code);
-await pageB.click('#tk-lobby .tk-join');
-await pageB.waitForFunction(() => document.querySelectorAll('#tk-lobby .tk-players li').length === 2, null, { timeout: 5000 });
-await pageA.click('#tk-lobby .tk-ready-btn');
-await pageB.click('#tk-lobby .tk-ready-btn');
-await Promise.all([
-  pageA.waitForFunction(() => window.TakeoverNet.level && window.TakeoverNet.level.lockAI === true, null, { timeout: 90000 }),
-  pageB.waitForFunction(() => window.TakeoverNet.level && window.TakeoverNet.level.lockAI === true, null, { timeout: 90000 }),
-]);
-console.log('battles up, code', code);
+const levels = await pageA.evaluate(() => window.TakeoverNet.test.getLevelList());
+console.log('level list:', JSON.stringify(levels));
 
-for (const p of [pageA, pageB]) {
-  await p.evaluate(() => {
-    window.__applyLog = [];
-    const orig = window.TKCmd.apply;
-    window.TKCmd.apply = function (level, cmd, side) {
-      window.__applyLog.push(`apply ${cmd.k} side=${side} node=${cmd.node || ''} type=${cmd.type && cmd.type._hx_index != null ? 'enum' + cmd.type._hx_index : cmd.type}`);
-      return orig(level, cmd, side);
-    };
-  });
-}
-
-// B's horde node has build places; enqueue the build DIRECTLY (normalized type 2 = Mine)
-const target = await pageB.evaluate(() => {
-  const TK = window.TakeoverNet;
-  const lv = TK.level;
-  for (const [id, kn] of TK.keyNodeById) {
-    try {
-      if (!lv.checkPlayerControll(kn.owner)) continue;
-      const n = lv.m_nodes.getObject(kn.nodeDescription);
-      const ps = lv.findBuildPlaceByLocationNum(n.locationNum);
-      for (const p of ps) {
-        if (p.getType()._hx_index === 0) return { nodeId: TK.nodeIdOfContent(p), gold: Math.round(lv.player().getGold()) };
-      }
-    } catch (e) { }
+const results = [];
+for (const lv of levels) {
+  const seed = 1000 + lv.id * 7;
+  const errorsA = [], errorsB = [];
+  const onErrA = e => errorsA.push(String(e).slice(0, 120));
+  const onErrB = e => errorsB.push(String(e).slice(0, 120));
+  pageA.on('pageerror', onErrA);
+  pageB.on('pageerror', onErrB);
+  let ok = false, note = '';
+  try {
+    await pageA.evaluate(l => {
+      window.TakeoverNet.lockstep.stop();
+      window.TakeoverNet.activate({ levelId: l, team: 0, seed: 42, startInMs: 50 });
+    }, lv.id);
+    await pageB.evaluate(l => {
+      window.TakeoverNet.lockstep.stop();
+      window.TakeoverNet.activate({ levelId: l, team: 1, seed: 42, startInMs: 50 });
+    }, lv.id);
+    await Promise.all([
+      pageA.waitForFunction(() => window.TakeoverNet.level && window.TakeoverNet.level.lockAI === true, null, { timeout: 60000 }),
+      pageB.waitForFunction(() => window.TakeoverNet.level && window.TakeoverNet.level.lockAI === true, null, { timeout: 60000 }),
+    ]);
+    await pageA.evaluate(s => window.TakeoverNet.lockstep.start(s, 'A'), seed);
+    await pageB.evaluate(s => window.TakeoverNet.lockstep.start(s, 'B'), seed);
+    await pageA.waitForTimeout(4000);
+    const ha = await pageA.evaluate(() => window.TakeoverNet.stateHash());
+    const hb = await pageB.evaluate(() => window.TakeoverNet.stateHash());
+    const desyncA = await pageA.evaluate(() => window.TakeoverNet.lockstep.desynced);
+    const hashEq = ha === hb;
+    ok = hashEq && !desyncA && errorsA.length === 0 && errorsB.length === 0;
+    note = 'hash ' + (hashEq ? '==' : '!=') + ' (' + ha + '/' + hb + ') desync=' + desyncA + ' errs=' + (errorsA.length + errorsB.length);
+  } catch (e) {
+    note = 'FAIL: ' + String(e).slice(0, 110);
   }
-  return null;
-});
-console.log('empty build place:', JSON.stringify(target));
-
-assert.ok(target && target.nodeId, 'empty build place found on B side');
-await pageB.evaluate(nodeId => window.TakeoverNet.test.enqueue({ k: 'build', node: nodeId, type: 2 }), target.nodeId);
-console.log('build enqueued (Mine)');
-
-for (let i = 0; i < 6; i++) {
-  await pageB.waitForTimeout(2000);
-  const st = await pageB.evaluate(() => {
-    const TK = window.TakeoverNet;
-    const lv = TK.level;
-    let placeType = null;
-    const it = lv.getBuildPlace().getStorageIterator();
-    while (it.hasNext()) {
-      const bp = it.next();
-      try { if (TK.descKey(bp.nodeDescription) === 'node#6') placeType = bp.getType()._hx_index; } catch (e) { }
-    }
-    return {
-      pending: TK.lockstep.pendingLocal.length, frame: TK.lockstep.frame,
-      stalled: !TK.lockstep.batches.has(TK.lockstep.frame + 1), placeType,
-      gold: Math.round(TK.level.player().getGold()),
-    };
-  }).catch(e => ({ err: String(e).slice(0, 120) }));
-  const applyLog = await pageB.evaluate(() => (window.__applyLog || []).slice(-3)).catch(() => []);
-  console.log(`t+${(i + 1) * 2}s`, JSON.stringify(st), '|', JSON.stringify(applyLog));
+  pageA.off('pageerror', onErrA);
+  pageB.off('pageerror', onErrB);
+  results.push({ id: lv.id, name: lv.name, ok, note });
+  console.log('L' + lv.id + ' ' + lv.name + ': ' + (ok ? 'OK' : 'BROKEN') + ' - ' + note);
 }
+
+const good = results.filter(r => r.ok).map(r => r.id);
+console.log('PLAYABLE LEVELS:', JSON.stringify(good));
+console.log('BROKEN LEVELS:', JSON.stringify(results.filter(r => !r.ok)));
 await browser.close(); srv.close();
 process.exit(0);
