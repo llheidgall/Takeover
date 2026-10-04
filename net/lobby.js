@@ -116,13 +116,19 @@
     TK.hooks.onHeartbeat = (hb) => {
       log('heartbeat frame=' + hb.frame + ' (+' + hb.advanced + ')' +
         (hb.stalled ? ' SIM FROZEN' : '') + (hb.desynced ? ' DESYNCED' : '') + ' gold=' + hb.gold);
+      if (hb.desynced && !TK.hooks._desyncReported) {
+        TK.hooks._desyncReported = true;
+        try {
+          log('DESYNC SNAPSHOT parts=' + JSON.stringify(window.TakeoverNet.stateHashParts()));
+        } catch (e) { }
+      }
     };
     TK.hooks.onMissionOver = (win) => {
       log('mission over -> sending MATCH_END ' + (win ? 'win' : 'lose'));
       send({ type: 'MATCH_END', clientId, result: win ? 'win' : 'lose' });
     };
-    log('activating battle levelId=' + msg.levelId + ' team=' + team + ' companyId=' + msg.companyId + ' in ' + (msg.startInMs || 3000) + 'ms');
-    TK.activate({ levelId: msg.levelId, team, seed: msg.seed, companyId: msg.companyId, startInMs: msg.startInMs || 3000 });
+    log('activating battle levelId=' + msg.levelId + ' team=' + team + ' companyId=' + msg.companyId + ' xp=' + msg.companyXp + ' in ' + (msg.startInMs || 3000) + 'ms');
+    TK.activate({ levelId: msg.levelId, team, seed: msg.seed, companyId: msg.companyId, companyXp: msg.companyXp, startInMs: msg.startInMs || 3000 });
     // watchdog: the reported "ready but game never starts" symptom — bark if the battle didn't come up
     setTimeout(() => {
       if (TK.lockstep.inMatch && !TK.level) {
@@ -148,6 +154,9 @@
 
   function myCompanyId() {
     try { return window.TakeoverNet && window.TakeoverNet.test ? window.TakeoverNet.test.getCompanyId() : null; } catch (e) { return null; }
+  }
+  function myCompanyXp() {
+    try { return window.TakeoverNet && window.TakeoverNet.test ? window.TakeoverNet.test.getCompanyXp() : null; } catch (e) { return null; }
   }
 
   // ---------- UI ----------
@@ -219,7 +228,7 @@
       myName = ui.name.value.trim() || '玩家';
       const code = genCode();
       connect();
-      const go = () => send({ type: 'JOIN', clientId, roomCode: code, name: myName, companyId: myCompanyId() });
+      const go = () => send({ type: 'JOIN', clientId, roomCode: code, name: myName, companyId: myCompanyId(), companyXp: myCompanyXp() });
       if (ws.readyState === 0) ws.addEventListener('open', go, { once: true }); else go();
       log('creating room ' + code + ' as ' + myName + ' companyId=' + myCompanyId());
       status('创建房间中…');
@@ -230,7 +239,7 @@
       if (!/^[A-Z0-9]{4}$/.test(code)) { status('请输入 4 位房间码'); return; }
       myName = ui.name.value.trim() || '玩家';
       connect();
-      const go = () => send({ type: 'JOIN', clientId, roomCode: code, name: myName, companyId: myCompanyId() });
+      const go = () => send({ type: 'JOIN', clientId, roomCode: code, name: myName, companyId: myCompanyId(), companyXp: myCompanyXp() });
       if (ws.readyState === 0) ws.addEventListener('open', go, { once: true }); else go();
       log('joining room ' + code + ' as ' + myName);
       status('加入房间中…');

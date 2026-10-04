@@ -94,6 +94,7 @@ export function startServer({ rootDir, port = 8080 }) {
           }
           room.clients.set(clientId, { id: clientId, ready: false, name: String(msg.name || '').slice(0, 12) });
           if (msg.companyId != null && room.companyId == null) room.companyId = msg.companyId;   // creator's company wins
+          if (msg.companyXp != null && room.companyXp == null) room.companyXp = msg.companyXp;
           ws.roomBroadcast = (payload) => {
             if (payload.type !== 'TICK_BATCH' && payload.type !== 'HASH') {
               log(`room ${roomId} -> ${payload.type}`,

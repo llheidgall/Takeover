@@ -117846,8 +117846,12 @@ var TK = window.TakeoverNet = {
 TK.activate = function (cfg) {
   TK.matchConfig = cfg; TK.active = true;
   setTimeout(function () {
-    try { GameApp.instance().CreateBattleScr(cfg.levelId); }
-    catch (e) { console.error('[TakeoverNet] deep start failed', e); TK.active = false; }
+    try {
+      // align company XP with the host BEFORE createPlayer (unit stats and
+      // upgrade unlocks derive from it; different browser saves would desync)
+      if (cfg.companyXp != null) TK.test.alignCompanyXp(cfg.companyXp);
+      GameApp.instance().CreateBattleScr(cfg.levelId);
+    } catch (e) { console.error('[TakeoverNet] deep start failed', e); TK.active = false; }
   }, cfg.startInMs || 3000);
 };
 
@@ -117930,6 +117934,26 @@ BattleScrProto.initBattleBlock = function () {
     }
     return origASIEInstance.call(this, _squad);
   };
+  // defensive: tutorial statics may linger from a same-session tutorial run
+  try {
+    hud_WindowContentManager.UNLOCK_VILAGE = true;
+    hud_WindowContentManager.UNLOCK_MINE = true;
+    hud_WindowContentManager.UNLOCK_OBELISK = true;
+    hud_WindowContentManager.LOCK_UNIT_ABOVE = 999;
+  } catch (e) { }
+  // the "watch ad" boost button grants +150g/+70 mana LOCALLY — in net mode
+  // it must be a relayed command or it desyncs the sims instantly
+  if (!TK._boostWired) {
+    TK._boostWired = true;
+    var origOABI = GameBattle.prototype.onActionButtonID;
+    GameBattle.prototype.onActionButtonID = function (_id) {
+      if (TK.active && TK.lockstep.inMatch && _id === 3) {
+        TK.lockstep.pendingLocal.push({ k: 'boost' });
+        return;
+      }
+      return origOABI.call(this, _id);
+    };
+  }
   TK._wireCapture();
   if (TK.hooks.onBattleReady) TK.hooks.onBattleReady(TK.level);
 };
@@ -117976,6 +118000,7 @@ window.__TK_GAME = {
   SpellData: battle_spell_SpellData,
   CombatUnitData: battle_unit_CombatUnitData,
   Position: base_Position,
+  SupplyBuildingType: level_SupplyBuildingType,
 };
 
 // nodeId strings live only inside LevelParser while parsing; capture them as nodes are added.
@@ -118180,7 +118205,11 @@ TK._wireCapture = function () {
     };
   }
   wrapWindowAction(WCM, 'buyUnit', a => ({ k: 'buy', unitId: a[0] }));
-  wrapWindowAction(WCM, 'buySupplyBuilding', a => ({ k: 'build', type: a[0] }));
+  // the supply type arrives as a Haxe enum object — normalize to its index so
+  // it survives the JSON relay; commands.js maps it back to the real constant
+  wrapWindowAction(WCM, 'buySupplyBuilding', a => ({
+    k: 'build', type: (a[0] != null && a[0]._hx_index != null) ? a[0]._hx_index : a[0],
+  }));
   wrapWindowAction(WCM, 'upgradeKeyNode', () => ({ k: 'upgrade' }));
 };
 
@@ -118464,7 +118493,27 @@ TK.test.getCompanyId = function () {
   } catch (e) { return null; }
 };
 
+// the save-derived company XP drives unit stats/upgrades; the host's value is
+// relayed so both pages align their company before createPlayer
+TK.test.getCompanyXp = function () {
+  try {
+    var prof = GameApp.gm_ctx_ && GameApp.gm_ctx_.profile;
+    var c = prof && prof.selectedCompany();
+    return c ? Math.round(c.xp()) : null;
+  } catch (e) { return null; }
+};
+TK.test.alignCompanyXp = function (xp) {
+  try {
+    var prof = GameApp.gm_ctx_ && GameApp.gm_ctx_.profile;
+    var c = prof && prof.selectedCompany();
+    if (c && c.xp() !== xp) { c.set_xp(xp); return 'aligned:' + Math.round(c.xp()); }
+    return 'already:' + (c ? Math.round(c.xp()) : 'no-company');
+  } catch (e) { return 'ERR:' + e.message; }
+};
+
 } catch (e) { console.warn('[TakeoverNet] bridge disabled:', e); } })();
+
+
 
 
 

@@ -74,20 +74,40 @@
         if (sq && G.Position) sq.commandGotoPoint(new G.Position(cmd.x, cmd.y));
       } else if (cmd.k === 'build') {
         // cmd.node is either a keynode id or a build-place descriptor
-        // (descKey of its nodeDescription); the game API takes the BuildPlace
+        // (descKey of its nodeDescription); the game API takes the BuildPlace.
+        // cmd.type arrives as the enum's _hx_index number (normalized at
+        // capture) or as an enum/plain object after the JSON round-trip —
+        // map any of them back to the real enum constant for this page
+        const SBT = G.SupplyBuildingType;
+        let type = cmd.type;
+        if (SBT) {
+          const idx = (type && type._hx_index != null) ? type._hx_index : type;
+          if (typeof idx === 'number') {
+            for (const k in SBT) {
+              if (SBT[k] && SBT[k]._hx_index === idx) { type = SBT[k]; break; }
+            }
+          }
+        }
         let place = null;
         if (TK && TK.descKey && level.getBuildPlace) {
           const it = level.getBuildPlace().getStorageIterator();
           while (it.hasNext()) {
             const bp = it.next();
-            try { if (TK.descKey(bp.nodeDescription) === cmd.node) { place = bp; break; } } catch (e) { }
+            try { const k = TK.descKey(bp.nodeDescription); if (k === cmd.node || bp.nodeDescription === cmd.rawDesc) { place = bp; break; } } catch (e) { }
           }
         }
-        if (place) level.buildSupplyBuilding(place, cmd.type);
+        if (place) level.buildSupplyBuilding(place, type);
         else {
           const kn = resolveKeyNode(level, cmd.node);
-          if (kn) level.buildSupplyBuilding(kn, cmd.type);
+          if (kn) level.buildSupplyBuilding(kn, type);
         }
+      } else if (cmd.k === 'boost') {
+        // the ad-boost button (+150g / +70 mana / ultimate ready) as a relayed
+        // command so both pages grant it to the same combatant
+        const c = sideOf(level, side);
+        c.addMana(70);
+        c.addGold(150);
+        if (c.__forceEnableUltimate) c.__forceEnableUltimate();
       } else if (cmd.k === 'spell') {
         const info = G.SpellData.getSpellInfo(cmd.id);
         const sd = new G.SpellData(info, sideOf(level, side).bonuses);
