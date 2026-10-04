@@ -118062,6 +118062,19 @@ TK.test.nodeOwners = function () {
 TK.test.playerRaceIdx = function () { return TK.level.player().getRace()._hx_index; };
 TK.test.enemyRaceIdx = function () { return TK.level.m_def.enemyPlayers[0].getRace()._hx_index; };
 TK.test.gameApp = function () { return GameApp.instance(); };
+TK.test.drawCounts = function () {
+  var L = TK.lockstep, out = {};
+  if (L.drawCounts) L.drawCounts.forEach(function (v, k) { out[k] = v; });
+  return out;
+};
+TK.test.hashLog = function () {
+  var L = TK.lockstep, mine = [], remote = [];
+  L.hashes.forEach(function (h, f) { mine.push([f, h]); });
+  L.remoteHashes.forEach(function (h, f) { remote.push([f, h]); });
+  mine.sort(function (a, b) { return a[0] - b[0]; });
+  remote.sort(function (a, b) { return a[0] - b[0]; });
+  return { mine: mine, remote: remote };
+};
 
 // scenario editor: the level's key nodes with ownership mapped to scenario
 // sides (0 = level's own side, 1 = its first enemy, -1 = third faction)
@@ -118339,8 +118352,22 @@ TK.stateHashParts = function () {
     nodes.push(kn.getHP() + ':' + TK.descKey(kn.owner));
   }
   nodes.sort();
-  var sq = 0, sit = TK.level.getSquadsIterator();
-  while (sit.hasNext()) { sq++; sit.next(); }
+  // per-squad labels (owner / position / hp) instead of a bare count — when a
+  // desync happens the snapshot names the exact squad that diverged
+  var sq = [];
+  var sit = TK.level.getSquadsIterator();
+  while (sit.hasNext()) {
+    var s = sit.next();
+    try {
+      var u = s.getMainUnit();
+      var p = u ? u.getPosition() : null;
+      var px = p ? (p.x != null ? p.x : p.get_x()) : -1;
+      var py = p ? (p.y != null ? p.y : p.get_y()) : -1;
+      sq.push(TK.descKey(s.getDescription()) + '|' + TK.descKey(s.getOwner()) + '|' +
+        Math.round(px / 10) + ',' + Math.round(py / 10) + '|' + Math.round(s.getCurHealth()));
+    } catch (e) { sq.push('sq?'); }
+  }
+  sq.sort();
   var res = [];
   [TK.level.player(), TK.level.m_def.enemyPlayers[0]].forEach(function (c) {
     var race = '';
@@ -118348,7 +118375,7 @@ TK.stateHashParts = function () {
     res.push(race + TK.descKey(c.description) + '|' + Math.round(c.getGold()) + '/' + Math.round(c.getMana()));
   });
   res.sort();
-  return nodes.concat(['sq' + sq], res);
+  return nodes.concat(sq, res);
 };
 
 TK.stateHash = function () {
@@ -118372,8 +118399,22 @@ TK.lockstep.start = function (seed, myId) {
   L.hashes = new Map(); L.remoteHashes = new Map();
   L.seed = seed >>> 0;
   L.rng = TK._mulberry32(L.seed);
+  L.drawCounts = new Map();
   if (!TK._origRandom) TK._origRandom = Math.random;
-  Math.random = function () { return L.rng(); };
+  Math.random = function () {
+    // diagnostics ring: draws per frame (+ first-draw stack) — a desync's
+    // first diverging frame is the one whose draw counts stop matching
+    var f = L.execFrame != null ? L.execFrame : -1;
+    var c = L.drawCounts.get(f) || 0;
+    L.drawCounts.set(f, c + 1);
+    if (c === 0) { try { L.drawCounts.set('s' + f, String(new Error().stack || '').split('\n').slice(2, 5).join('|').slice(0, 300)); } catch (e) { } }
+    if (L.drawCounts.size > 240) {
+      var oldest = null;
+      L.drawCounts.forEach(function (_, k) { if (typeof k === 'number' && (oldest === null || k < oldest)) oldest = k; });
+      if (oldest !== null) { L.drawCounts.delete(oldest); L.drawCounts.delete('s' + oldest); }
+    }
+    return L.rng();
+  };
 };
 
 TK.lockstep.stop = function () {
@@ -118420,6 +118461,11 @@ TK._execFrame = function (frame, batch) {
   // replaying a batched command must not re-enter the capture wrappers
   TK.applyingRemote = true;
   try {
+    // command stream: command-time draws (squad creation scatter, spell
+    // casts) must not depend on how many draws rendering/sounds consumed
+    // since the previous frame — that count differs between pages (mouse
+    // position, audio state) and used to shift the stream into divergence
+    L.rng = TK._mulberry32((L.seed ^ Math.imul(frame, 0x9E3779B9)) >>> 0);
     var ids = Object.keys(batch).sort();
     for (var i = 0; i < ids.length; i++) {
       var side = ids[i] === L.myId ? 'local' : 'remote';
@@ -118427,9 +118473,11 @@ TK._execFrame = function (frame, batch) {
       for (var j = 0; j < acts.length; j++) window.TKCmd.apply(TK.level, acts[j], side);
     }
   } finally { TK.applyingRemote = false; }
-  // reseed the shared PRNG every frame: any Math.random consumed by rendering
-  // or timers between frames can no longer shift the simulation's stream
-  L.rng = TK._mulberry32((L.seed ^ Math.imul(frame, 0x9E3779B9)) >>> 0);
+  L.execFrame = frame;
+  // frame stream for everything between here and the sim segment (hud,
+  // controllers, effects); the sim segment reseeds again at
+  // level_LevelData.update so its stream is render-independent
+  L.rng = TK._mulberry32((L.seed ^ Math.imul(frame, 0x85EBCA6B)) >>> 0);
   TK._origProcessScreen.call(TK.battleScr, TK_TICK);
   L.frame = frame;
   if (frame % TK_HASH_EVERY === 0) {
@@ -118442,6 +118490,22 @@ TK._execFrame = function (frame, batch) {
       TK.desyncBanner(true);
     }
   }
+};
+
+// the simulation's rng stream must not depend on draws made earlier in the
+// frame by hud/effects/sounds (they differ per page) — reseed at the entry of
+// the pure simulation segment (level data update: nodes, squads, income).
+// ALSO: the dt=0 input pump must NEVER re-enter the sim — melee push-out and
+// similar positional logic are dt-INDEPENDENT, so each dt=0 call moved units;
+// pump rates differ per tab (render load) and the micro-drift desynced matches
+var origLevelDataUpdate = level_LevelData.prototype.update;
+level_LevelData.prototype.update = function (_timeElapsed) {
+  var L = TK.lockstep;
+  if (TK.active && L.inMatch) {
+    if (_timeElapsed === 0) return;
+    L.rng = TK._mulberry32((L.seed ^ Math.imul((L.execFrame || 0) + 1, 0x85EBCA6B)) >>> 0);
+  }
+  return origLevelDataUpdate.call(this, _timeElapsed);
 };
 
 TK._origProcessScreen = BattleScrProto.processScreen;
@@ -118643,6 +118707,14 @@ TK.test.getLevelSides = function (levelId) {
 };
 
 } catch (e) { console.warn('[TakeoverNet] bridge disabled:', e); } })();
+
+
+
+
+
+
+
+
 
 
 
