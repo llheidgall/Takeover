@@ -175,3 +175,8 @@
 #tk-editor .tk-sc-nrow select, #tk-editor .tk-sc-qrow select { width: auto; min-width: 110px; }
 #tk-editor .tk-sc-close { margin-top: 10px; width: 100%; padding: 7px; }
 #tk-lobby .tk-ed-open-btn { margin: 4px 0 8px; width: 100%; }
+
+/* ---------- 阵营席位 ---------- */
+#tk-lobby .tk-seat-row { display: flex; align-items: center; gap: 6px; margin: 3px 0; }
+#tk-lobby .tk-seat-name { flex: 1; font-size: 12px; color: #9fd0ff; }
+#tk-lobby .tk-seat-sel { width: 130px; font-size: 12px; padding: 3px 5px; }

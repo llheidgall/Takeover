@@ -37,8 +37,8 @@ for (const lv of levels) {
     await pageA.evaluate(l => window.TakeoverNet.activate({ levelId: l, team: 0, seed: 42, startInMs: 50 }), lv.id);
     await pageB.evaluate(l => window.TakeoverNet.activate({ levelId: l, team: 1, seed: 42, startInMs: 50 }), lv.id);
     await Promise.all([
-      pageA.waitForFunction(() => window.TakeoverNet.level && window.TakeoverNet.level.lockAI === true, null, { timeout: 60000 }),
-      pageB.waitForFunction(() => window.TakeoverNet.level && window.TakeoverNet.level.lockAI === true, null, { timeout: 60000 }),
+      pageA.waitForFunction(() => window.TakeoverNet.ready === true, null, { timeout: 60000 }),
+      pageB.waitForFunction(() => window.TakeoverNet.ready === true, null, { timeout: 60000 }),
     ]);
     // let the intro windows build via the rAF pump before simulating events
     await pageA.waitForTimeout(2500);
@@ -78,8 +78,8 @@ for (const lv of SWAP_LEVELS.filter(id => good.includes(id))) {
     await pageA.evaluate(l => window.TakeoverNet.activate({ levelId: l, team: 1, seed: 42, startInMs: 50 }), lv);
     await pageB.evaluate(l => window.TakeoverNet.activate({ levelId: l, team: 0, seed: 42, startInMs: 50 }), lv);
     await Promise.all([
-      pageA.waitForFunction(() => window.TakeoverNet.level && window.TakeoverNet.level.lockAI === true, null, { timeout: 60000 }),
-      pageB.waitForFunction(() => window.TakeoverNet.level && window.TakeoverNet.level.lockAI === true, null, { timeout: 60000 }),
+      pageA.waitForFunction(() => window.TakeoverNet.ready === true, null, { timeout: 60000 }),
+      pageB.waitForFunction(() => window.TakeoverNet.ready === true, null, { timeout: 60000 }),
     ]);
     await pageA.waitForTimeout(2500);
     await pageB.waitForTimeout(500);

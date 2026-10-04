@@ -29,6 +29,10 @@ export function validateMessage(msg) {
       if (sc.nodes !== undefined && !Array.isArray(sc.nodes)) throw new Error('scenario.nodes must be an array');
       if (sc.squads !== undefined && !Array.isArray(sc.squads)) throw new Error('scenario.squads must be an array');
     }
+    if (msg.seats !== undefined && msg.seats !== null) {
+      if (!Array.isArray(msg.seats) || msg.seats.length < 2 || msg.seats.length > 8) throw new Error('seats must be an array of 2-8 entries');
+      if (!msg.seats.every(x => x === 'p1' || x === 'p2' || x === 'cpu')) throw new Error('seats entries must be p1/p2/cpu');
+    }
     if (msg.mapDef !== undefined && msg.mapDef !== null) {
       const md = msg.mapDef;
       if (typeof md !== 'object' || Array.isArray(md)) throw new Error('mapDef must be an object');
@@ -62,6 +66,7 @@ export function createRoom(id, mode, code = null) {
     hostSide: 0,
     scenario: null,
     mapDef: null,
+    seats: null,
     companyId: null,
     companyXp: null,
     levels: null,
@@ -87,7 +92,7 @@ export function handleMessage(room, msg, broadcast) {
       if (room.readyCount === room.clients.size && room.clients.size === 2) {
         room.started = true;
         broadcast({ type: 'GAME_START', seed: room.seed, levelId: room.levelId, hostSide: room.hostSide,
-          scenario: room.scenario || undefined, mapDef: room.mapDef || undefined, companyId: room.companyId,
+          seats: room.seats || undefined, scenario: room.scenario || undefined, mapDef: room.mapDef || undefined, companyId: room.companyId,
           companyXp: room.companyXp, startInMs: 3000, clients: Array.from(room.clients.keys()) });
       }
     }
@@ -116,7 +121,8 @@ export function handleMessage(room, msg, broadcast) {
       if (msg.hostSide !== undefined) room.hostSide = msg.hostSide;
       room.scenario = msg.scenario === undefined ? room.scenario : msg.scenario;
       room.mapDef = msg.mapDef === undefined ? room.mapDef : msg.mapDef;
-      broadcast({ type: 'LEVEL_SET', levelId: room.levelId, hostSide: room.hostSide, scenario: room.scenario || undefined, mapDef: room.mapDef || undefined });
+      if (msg.seats !== undefined) room.seats = msg.seats;
+      broadcast({ type: 'LEVEL_SET', levelId: room.levelId, hostSide: room.hostSide, seats: room.seats || undefined, scenario: room.scenario || undefined, mapDef: room.mapDef || undefined });
     }
   }
 

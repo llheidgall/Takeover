@@ -81,7 +81,7 @@ test('handleMessage LEVEL stores hostSide and relays it in LEVEL_SET/GAME_START'
   handleMessage(room, { type: 'LEVEL', clientId: 'c1', levelId: 13, hostSide: 1 }, msg => out.push(msg));
   assert.equal(room.levelId, 13);
   assert.equal(room.hostSide, 1);
-  assert.deepEqual(out.at(-1), { type: 'LEVEL_SET', levelId: 13, hostSide: 1, scenario: undefined, mapDef: undefined });
+  assert.deepEqual(out.at(-1), { type: 'LEVEL_SET', levelId: 13, hostSide: 1, scenario: undefined, mapDef: undefined, seats: undefined });
 
   // guest cannot set level/side (host authority)
   out.length = 0;

@@ -39,9 +39,12 @@ const scenario = {
   nodes: [{ id: discovered.side1.id, owner: 0 }],
   squads: [{ node: discovered.side0.id, owner: 1, unit: 2, n: 2 }],
 };
+// match-order start (lockstep BEFORE activate) so the battle is born frozen —
+// activating first used to leave a few real-time frames of drift per page
 for (const [tag, pg, team] of [['A', pageA, 0], ['B', pageB, 1]]) {
   await pg.evaluate((s) => {
     window.TakeoverNet.lockstep.stop();
+    window.TakeoverNet.lockstep.start(4242, s.team === 0 ? 'A' : 'B');
     window.TakeoverNet.activate({ levelId: 0, team: s.team, seed: 42, startInMs: 50, scenario: s.sc });
   }, { team, sc: scenario });
 }
@@ -73,13 +76,22 @@ assert.equal(resA.capturedSide, 0, 'side-1 node captured by side 0');
 assert.ok(resA.squads >= discovered.baseSquads + 2, '2 extra squads spawned (' + resA.squads + ' vs base ' + discovered.baseSquads + ')');
 console.log('scenario state ok:', JSON.stringify(resA));
 
-// --- lockstep parity with the custom start ---
-await pageA.evaluate(s => window.TakeoverNet.lockstep.start(s, 'A'), 4242);
-await pageB.evaluate(s => window.TakeoverNet.lockstep.start(s, 'B'), 4242);
-await pageA.waitForTimeout(4000);
+// --- lockstep parity with the custom start (deterministic 80-tick pump) ---
+for (let b = 0; b < 16; b++) {
+  for (const pg of [pageA, pageB]) {
+    await pg.evaluate(n => { for (let i = 0; i < n; i++) window.TakeoverNet.test.step([], []); }, 5);
+  }
+  await pageA.waitForTimeout(20);
+  await pageB.waitForTimeout(20);
+}
 const ha = await pageA.evaluate(() => window.TakeoverNet.stateHash());
 const hb = await pageB.evaluate(() => window.TakeoverNet.stateHash());
 const desynced = await pageA.evaluate(() => window.TakeoverNet.lockstep.desynced);
+if (ha !== hb) {
+  const [pa, pb] = await Promise.all([pageA, pageB].map(pg => pg.evaluate(() => window.TakeoverNet.stateHashParts())));
+  console.log('parts A:', JSON.stringify(pa));
+  console.log('parts B:', JSON.stringify(pb));
+}
 assert.equal(ha, hb, 'hash parity with custom start');
 assert.ok(!desynced, 'no desync');
 console.log('scenario match hash:', ha);

@@ -55,6 +55,7 @@
         roomCode = msg.code;
         if (msg.levels && ui.levelSel) renderLevels(msg.levels);
         if (msg.hostSide != null) hostSide = msg.hostSide;
+        if (msg.seats) seats = msg.seats;
         renderPlayers(msg.players, msg.state);
         break;
       case 'LEVEL_SET':
@@ -62,7 +63,9 @@
           (msg.scenario != null ? ' +custom-start' : ''));
         if (ui.levelSel) ui.levelSel.value = String(msg.levelId);
         hostSide = msg.hostSide || 0;
+        if (msg.seats) seats = msg.seats;
         renderSides();
+        renderSeats();
         if (msg.scenario != null) status('房主启用了自定义开局');
         else if (ui.status && ui.status.textContent === '房主启用了自定义开局') status('');
         break;
@@ -140,7 +143,7 @@
       send({ type: 'MATCH_END', clientId, result: win ? 'win' : 'lose' });
     };
     log('activating battle levelId=' + msg.levelId + ' team=' + team + ' (hostSide=' + hs + ') companyId=' + msg.companyId + ' xp=' + msg.companyXp + ' in ' + (msg.startInMs || 3000) + 'ms');
-    TK.activate({ levelId: msg.levelId, team, seed: msg.seed, companyId: msg.companyId, companyXp: msg.companyXp, scenario: msg.scenario || null, mapDef: msg.mapDef || null, startInMs: msg.startInMs || 3000 });
+    TK.activate({ levelId: msg.levelId, team, seed: msg.seed, companyId: msg.companyId, companyXp: msg.companyXp, scenario: msg.scenario || null, mapDef: msg.mapDef || null, seats: msg.seats || null, startInMs: msg.startInMs || 3000 });
     // watchdog: the reported "ready but game never starts" symptom — bark if the battle didn't come up
     setTimeout(() => {
       if (TK.lockstep.inMatch && !TK.level) {
@@ -186,6 +189,59 @@
   // 1 = the level's first enemy); everyone else plays the remaining side
   let hostSide = 0;
 
+  // seat assignment: one row per roster faction, each mapped to
+  // 玩家1(房主) / 玩家2(对手) / 电脑 — relayed as `seats` and applied in the
+  // battle init on both pages (extra factions become engine-AI driven)
+  let seats = null;   // ['p1','p2','cpu',...] or null (= default p1/p2)
+
+  function renderSeats() {
+    if (!ui.seats) return;
+    const levelId = +(ui.levelSel.value || 0);
+    let roster = null;
+    try { roster = window.TakeoverNet.test.getLevelSeats(levelId); } catch (e) { }
+    if (!roster || roster.length < 2) { ui.seats.innerHTML = ''; return; }
+    if (!seats || seats.length !== roster.length) {
+      seats = roster.map((_, i) => (i === 0 ? 'p1' : i === 1 ? 'p2' : 'cpu'));
+    }
+    const opts = (v) => `<option value="p1">玩家1（房主）</option><option value="p2">玩家2（对手）</option>${roster.length > 2 ? '<option value="cpu">电脑</option>' : ''}`.replace('value="' + v + '"', 'value="' + v + '" selected');
+    ui.seats.innerHTML = '';
+    const head = document.createElement('div');
+    head.className = 'tk-ed-hint';
+    head.textContent = '阵营席位：';
+    ui.seats.appendChild(head);
+    roster.forEach((f) => {
+      const row = document.createElement('div');
+      row.className = 'tk-seat-row';
+      row.innerHTML = `<span class="tk-seat-name">${f.name}</span>`;
+      const sel = document.createElement('select');
+      sel.className = 'tk-seat-sel';
+      sel.innerHTML = opts(seats[f.idx]);
+      sel.disabled = !isHost;
+      sel.onchange = () => {
+        const v = sel.value;
+        const prev = seats.indexOf(v);
+        const old = seats[f.idx];
+        seats[f.idx] = v;
+        if (prev >= 0 && prev !== f.idx) seats[prev] = old;   // swap holders
+        // safety: exactly one p1 / one p2
+        ['p1', 'p2'].forEach(tok => {
+          const holders = seats.map((x, i) => [x, i]).filter(pr => pr[0] === tok);
+          if (holders.length > 1) holders.slice(1).forEach(pr => { seats[pr[1]] = 'cpu'; });
+          if (holders.length === 0) {
+            for (let i = 0; i < seats.length; i++) {
+              if (seats[i] !== (tok === 'p1' ? 'p2' : 'p1')) { seats[i] = tok; break; }
+            }
+          }
+        });
+        renderSeats();
+        sendLevelSelection();
+      };
+      row.appendChild(sel);
+      ui.seats.appendChild(row);
+    });
+  }
+
+
   function renderSides() {
     if (!ui.sideSel) return;
     const levelId = +(ui.levelSel.value || 0);
@@ -213,7 +269,7 @@
     if (+ui.levelSel.value >= 100) {
       try { mapDef = window.TakeoverNet.test.getCustomMapDef(+ui.levelSel.value); } catch (e) { }
     }
-    send({ type: 'LEVEL', clientId, levelId: +ui.levelSel.value, hostSide, scenario, mapDef });
+    send({ type: 'LEVEL', clientId, levelId: +ui.levelSel.value, hostSide, seats, scenario, mapDef });
   }
 
   // ---------- UI ----------
@@ -232,6 +288,7 @@
     isHost = players.length > 0 && players[0].clientId === clientId;
     if (ui.levelSel) ui.levelSel.disabled = !isHost;
     renderSides();
+    renderSeats();
     if (ui.codeSpan) ui.codeSpan.textContent = roomCode || '自动匹配';
     if (state === 'playing') hidePanel();
   }
@@ -256,6 +313,7 @@
         <div>房间码: <span class="tk-code">----</span></div>
         <select class="tk-level">${(myLevels() || LEVELS).map(l => `<option value="${l.id}">${l.id + 1}. ${l.name}</option>`).join('')}</select>
         <div class="tk-side-row">我的阵营: <select class="tk-side"></select> <span class="tk-side-opp"></span></div>
+        <div class="tk-seats"></div>
         <ul class="tk-players"></ul>
         <button class="tk-ready-btn">准备</button>
         <button class="tk-leave tk-ghost">退出</button>
@@ -273,6 +331,7 @@
       levelSel: root.querySelector('.tk-level'),
       sideSel: root.querySelector('.tk-side'),
       sideOpp: root.querySelector('.tk-side-opp'),
+      seats: root.querySelector('.tk-seats'),
       players: root.querySelector('.tk-players'),
       chatLog: root.querySelector('.tk-chat'),
       chatIn: root.querySelector('.tk-chat-in'),

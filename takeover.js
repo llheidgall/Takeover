@@ -117844,7 +117844,7 @@ var TK = window.TakeoverNet = {
 
 // ---- activation: countdown then deep-start the battle ----
 TK.activate = function (cfg) {
-  TK.matchConfig = cfg; TK.active = true;
+  TK.matchConfig = cfg; TK.active = true; TK.ready = false;
   setTimeout(function () {
     try {
       var custom = cfg.levelId >= TK.CUSTOM_MAP_BASE;
@@ -117921,13 +117921,20 @@ BattleScrProto.initBattleBlock = function () {
   batDef.levelUID = lvlInf.getLevelUID();
   var localPlayer = this.m_def.profile.selectedCompany().createPlayer(lvlInf);
   var enemies = lvlInf.createEnemyPlayers();
-  if (TK.matchConfig.team === 1) {          // guest plays the level's first enemy;
-    batDef.player = enemies[0];             // EVERY combatant stays registered —
-    batDef.enemyPlayers = [localPlayer].concat(enemies.slice(1)); // multi-enemy
-  } else {                                  // levels resolve node owners by race
-    batDef.player = localPlayer;            // (seekCombotantByRace) and crash
-    batDef.enemyPlayers = enemies;          // on missing combatants
-  }
+  // roster order is PAGE-INVARIANT: [campaign player, enemies...] — creation
+  // order matches the cmbtnt#N description indices (reset at battle start),
+  // so both pages agree on which combatant sits at every roster slot
+  var roster = [localPlayer].concat(enemies);
+  TK.levelRoster = roster;
+  // seat assignment: seats[i] = 'p1' | 'p2' | 'cpu' for roster slot i; the
+  // page hosting seat 'p1' (host) / 'p2' (guest) takes that combatant, cpu
+  // seats stay AI-driven (see the updateCpuCombotantLogic patch below)
+  var seats = TK.normalizeSeats(TK.matchConfig && TK.matchConfig.seats, roster.length);
+  var mySeat = (TK.matchConfig && TK.matchConfig.team === 1) ? 'p2' : 'p1';
+  var myIdx = seats.indexOf(mySeat);
+  if (myIdx < 0) myIdx = 0;
+  batDef.player = roster[myIdx];
+  batDef.enemyPlayers = roster.filter(function (c, i) { return i !== myIdx; });
   batDef.refHintLayer = new hud_item_HintLayer();
   ui_BattleScr.game_panel_c_.addChild(batDef.refHintLayer.image());
   this.m_gameBattle = new GameBattle(batDef);
@@ -117938,7 +117945,9 @@ BattleScrProto.initBattleBlock = function () {
 
   TK.battleScr = this;
   TK.level = this.m_gameBattle.m_level;
-  TK.level.lockAI = true;                   // suppress scripted enemy AI (same mechanism tutorials use)
+  TK.level.__roster = roster;             // page-invariant combatant order
+  TK.level.lockAI = seats.indexOf('cpu') < 0;   // lock unless a seat is CPU-driven
+  TK.cpuSeatIdx = seats.reduce(function (acc, s2, i) { if (s2 === 'cpu') acc.push(i); return acc; }, []);
   // the tutorial normally unlocks the player's spells; net battles skip the
   // tutorial, so unlock explicitly. The mirrored enemy combotant usually has
   // NO spells configured — lend the canonical set from the other combatant
@@ -117997,6 +118006,7 @@ BattleScrProto.initBattleBlock = function () {
   if (TK.matchConfig && TK.matchConfig.scenario) {
     try { TK.applyScenario(TK.level, TK.matchConfig.scenario); } catch (e) { console.warn('[TakeoverNet] scenario apply failed', e); }
   }
+  TK.ready = true;
   if (TK.hooks.onBattleReady) TK.hooks.onBattleReady(TK.level);
 };
 
@@ -118004,13 +118014,54 @@ BattleScrProto.initBattleBlock = function () {
 // side 0 = the level's own side (campaign player), side 1 = the level's first
 // enemy; each page resolves them through its mirror position (team 0 plays
 // side 0, team 1 plays side 1)
+// seat config normalization: exactly one p1 and one p2, everything else cpu
+TK.normalizeSeats = function (seats, rosterLen) {
+  var out = [];
+  var i;
+  for (i = 0; i < rosterLen; i++) {
+    var s2 = seats && seats[i];
+    out.push(s2 === 'p1' || s2 === 'p2' || s2 === 'cpu' ? s2 : 'cpu');
+  }
+  if (rosterLen < 2) return out;
+  var p1 = out.indexOf('p1'), p2 = out.indexOf('p2');
+  if (p1 < 0) { out[0] = 'p1'; p1 = 0; }
+  if (p2 < 0) { for (i = 0; i < out.length; i++) { if (out[i] !== 'p1') { out[i] = 'p2'; break; } } }
+  if (p1 === p2) { out[p2 === 0 ? 1 : 0] = 'p2'; }
+  return out;
+};
+
 TK.scenarioSideCombatant = function (level, side) {
+  if (level.__roster) return level.__roster[side] || null;   // roster order is page-invariant
   var team1 = TK.matchConfig && TK.matchConfig.team === 1;
   var own = level.m_def.player;
   var other = level.m_def.enemyPlayers[0];
   if (side === 0) return team1 ? other : own;
   if (side === 1) return team1 ? own : other;
   return null;
+};
+
+// CPU seats: the engine's strategic AI gated per roster slot. The iteration
+// follows the page-invariant roster order (m_combotants registration order
+// differs across mirrored pages and would scramble the sim's rng stream).
+var origCpuLogic = level_LevelVisual.prototype.updateCpuCombotantLogic;
+level_LevelVisual.prototype.updateCpuCombotantLogic = function (_timeElapsed) {
+  if (TK.active && TK.lockstep.inMatch) {
+    if (level_LevelVisual.mode.checkState(4)) return false;
+    var cpu = TK.cpuSeatIdx || [];
+    if (!cpu.length) return true;
+    var roster = TK.levelRoster || [];
+    for (var i = 0; i < roster.length; i++) {
+      if (cpu.indexOf(i) < 0) continue;
+      var c = roster[i];
+      this.tryGoAttack(c);
+      if (this.lockEconomic == false) this.processEconomicLogic(c);
+      if (c.getFreeUpkeep() > 0 && c.getGold() >= 180) this.tryBuyArmy(c);
+      this.tryCastSpell(c, _timeElapsed);
+      this.tryCastUltimateSpell(c);
+    }
+    return true;
+  }
+  return origCpuLogic.call(this, _timeElapsed);
 };
 
 TK.applyScenario = function (level, sc) {
@@ -118094,17 +118145,26 @@ TK.test.registerCustomMap = function (def) {
   def.baseLevel = Math.max(1, Math.min(30, (def.baseLevel | 0) || 19));
   def.camp = def.camp != null ? (def.camp | 0) : Math.floor((def.baseLevel - 1) / 10);
   def.enemyRace = def.enemyRace != null ? (def.enemyRace | 0) : TK.__RACE.KHAGANATE;
-  var playerColor = TK.__COLOR_OF_RACE[[0, TK.__RACE.WESTARIA, TK.__RACE.KHAGANATE, TK.__RACE.CULT][def.camp + 1] || TK.__RACE.WESTARIA];
+  var playerRace = [0, TK.__RACE.WESTARIA, TK.__RACE.KHAGANATE, TK.__RACE.CULT][def.camp + 1] || TK.__RACE.WESTARIA;
   var enemyColor = TK.__COLOR_OF_RACE[def.enemyRace] || 'red';
   def.nodes = (def.nodes || []).map(function (n, i) {
-    // a faction without a combatant in this battle would crash the parser's
-    // owner lookup — remap anything unexpected onto the enemy side
+    // every marker color maps to a roster faction — the roster below grows to
+    // cover whichever colors the map uses (multi-faction melee)
     var color = TK.__RACE_OF_COLOR[n.color] != null ? n.color : enemyColor;
-    if (color !== playerColor && color !== enemyColor) color = enemyColor;
     var id = +n.id > 0 ? +n.id : (i + 1) * 10;
     return { id: ('00' + id).slice(-3), x: +n.x || 0, y: +n.y || 0,
       type: TK.__NODE_TYPE[n.type] != null ? n.type : 'empty', color: color, loc: (n.loc | 0) || 1 };
   });
+  // roster: race per faction — the campaign side first, then every further
+  // node color in fixed order (deterministic across pages)
+  def.roster = [playerRace];
+  [TK.__RACE.EMPIRE, TK.__RACE.WESTARIA, TK.__RACE.KHAGANATE, TK.__RACE.CULT].forEach(function (r) {
+    if (r !== playerRace && def.roster.indexOf(r) < 0) {
+      var col = TK.__COLOR_OF_RACE[r];
+      if (def.nodes.some(function (n) { return n.color === col; })) def.roster.push(r);
+    }
+  });
+  if (def.roster.length < 2) def.roster.push(def.enemyRace);
   var ids = {};
   def.nodes.forEach(function (n) { ids[n.id] = true; });
   def.edges = (def.edges || []).filter(function (e) { return e && ids[e[0]] && ids[e[1]] && e[0] !== e[1]; });
@@ -118161,13 +118221,18 @@ TK.customLevelInfo = function (def) {
     getMissionCaption: function () { return def.name || '自定义地图'; },
   };
   lvlInf.createEnemyPlayers = function () {
-    var race = null, i;
-    for (var k in battle_CombotantRace) {
-      var e = battle_CombotantRace[k];
-      if (e && e._hx_index === def.enemyRace) race = e;
-    }
-    if (race == null) race = battle_CombotantRace.TheKhaganate;
-    return [data_LevelInfo.prototype.createCombotantByRace.call(this, race, 0, 0)];
+    var out = [], self = this;
+    var roster = def.roster && def.roster.length > 1 ? def.roster.slice(1) : [def.enemyRace];
+    roster.forEach(function (rIdx) {
+      var race = null, k;
+      for (k in battle_CombotantRace) {
+        var e = battle_CombotantRace[k];
+        if (e && e._hx_index === rIdx) race = e;
+      }
+      if (race == null) race = battle_CombotantRace.TheKhaganate;
+      out.push(data_LevelInfo.prototype.createCombotantByRace.call(self, race, 0, 0));
+    });
+    return out;
   };
   return lvlInf;
 };
@@ -118197,6 +118262,31 @@ TK.test.hashLog = function () {
   remote.sort(function (a, b) { return a[0] - b[0]; });
   return { mine: mine, remote: remote };
 };
+// the battle's faction roster for the lobby's seat editor: [{idx, name}] in
+// roster order (slot 0 = the campaign's own side, 1.. = enemies)
+TK.test.getLevelSeats = function (levelId) {
+  var out = [];
+  try {
+    if (levelId >= TK.CUSTOM_MAP_BASE) {
+      var d = TK.test.getCustomMapDef(levelId);
+      if (d) {
+        var roster = d.roster && d.roster.length ? d.roster : [d.camp, d.enemyRace];
+        roster.forEach(function (r, i) { out.push({ idx: i, name: TK.__RACE_NAME[r] || ('阵营' + i) }); });
+      }
+      return out;
+    }
+    var counters = base_UniqueDescription.m_allIndexCounters;
+    var saved = counters ? counters.h['cmbtnt'] : undefined;
+    var cid = Math.floor(levelId / 10), ln = levelId % 10;
+    var li = data_LevelInfo.create(cid, ln);
+    var races = [data_CompanyInfo.create(cid).getRace()];
+    li.createEnemyPlayers().forEach(function (c) { races.push(c.getRace()); });
+    if (counters) { if (saved === undefined) delete counters.h['cmbtnt']; else counters.h['cmbtnt'] = saved; }
+    races.forEach(function (r, i) { out.push({ idx: i, name: TK.__RACE_NAME[r._hx_index] || ('阵营' + i) }); });
+  } catch (e) { }
+  return out;
+};
+
 // full def of a custom map (registry first, then the editor's localStorage)
 TK.test.getCustomMapDef = function (id) {
   if (TK.customMaps[id]) return JSON.parse(JSON.stringify(TK.customMaps[id]));
@@ -118862,6 +118952,12 @@ TK.test.getLevelSides = function (levelId) {
 };
 
 } catch (e) { console.warn('[TakeoverNet] bridge disabled:', e); } })();
+
+
+
+
+
+
 
 
 
