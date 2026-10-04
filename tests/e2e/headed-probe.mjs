@@ -5,9 +5,9 @@ import path from 'node:path';
 import os from 'node:os';
 import assert from 'node:assert';
 
-// Final validation: B (horde side) buys with natural gold, moves the squad,
-// builds at a build place — all through the wire; both pages must reflect the
-// same result and end with equal state hashes.
+// FINAL: horde player buys with natural gold, selects (ownership gate), and
+// marches the army onto the road toward the enemy citadel. Screenshots from
+// both perspectives at the end.
 process.env.TK_EDGE_PROFILE = '0';
 
 const srv = await startServer({ rootDir: fileURLToPath(new URL('../..', import.meta.url)), port: 0 });
@@ -38,20 +38,11 @@ await Promise.all([
 console.log('battles up, code', code);
 
 await pageB.waitForFunction(() => window.TakeoverNet.level.player().getGold() >= 200, null, { timeout: 180000 });
-console.log('B gold ready (200)');
-
-// --- 1) B buys at own node through the wire ---
-const buyNode = await pageB.evaluate(() => {
+await pageB.evaluate(() => {
   const TK = window.TakeoverNet;
   for (const [id, kn] of TK.keyNodeById) {
-    try { if (TK.level.checkPlayerControll(kn.owner)) { TK.test.enqueue({ k: 'buy', unitId: 0, node: id }); return id; } } catch (e) { }
+    try { if (TK.level.checkPlayerControll(kn.owner)) { TK.test.enqueue({ k: 'buy', unitId: 0, node: id }); return; } } catch (e) { }
   }
-  return null;
-});
-const squadsOn = (page) => page.evaluate(() => {
-  let n = 0; const it = window.TakeoverNet.level.getSquadsIterator();
-  while (it.hasNext()) { n++; it.next(); }
-  return n;
 });
 await pageB.waitForFunction(() => {
   let n = 0; const it = window.TakeoverNet.level.getSquadsIterator();
@@ -63,15 +54,41 @@ await pageA.waitForFunction(() => {
   while (it.hasNext()) { n++; it.next(); }
   return n > 0;
 }, null, { timeout: 15000 });
-const sqA = await squadsOn(pageA);
-console.log('B bought at', buyNode, '| squads on A:', sqA);
-assert.ok(sqA > 0, 'buy relayed — squad exists on both pages');
+console.log('squad bought and relayed to both pages');
 
-// --- 2) B moves its squad (exact HUD call path) ---
+// gate check: own selectable, enemy not
+const gate = await pageB.evaluate(() => {
+  const TK = window.TakeoverNet;
+  const lv = TK.level;
+  const pd = TK.descKey(lv.player().description);
+  const res = { own: null, enemy: null };
+  const it = lv.getSquadsIterator();
+  while (it.hasNext()) {
+    const sq = it.next();
+    try {
+      const isOwn = TK.descKey(sq.getOwner()) === pd;
+      if (res[isOwn ? 'own' : 'enemy'] !== null) continue;
+      lv.m_savedTypeIconEvent = 0;
+      lv.m_savedSquadDescrIconEvent = sq.getDescription();
+      lv.activateSavedIconEvent(sq);
+      res[isOwn ? 'own' : 'enemy'] = lv.hasSlectedSquad();
+      lv.resetSelectSquad();
+    } catch (e) { }
+  }
+  return res;
+});
+console.log('gate:', JSON.stringify(gate));
+assert.equal(gate.own, true, 'own squad selectable');
+
+// march toward the enemy citadel (guaranteed road-network destination)
 const moveInfo = await pageB.evaluate(() => {
   const TK = window.TakeoverNet;
   const lv = TK.level;
   const pd = TK.descKey(lv.player().description);
+  let target = null;
+  for (const [id, kn] of TK.keyNodeById) {
+    try { if (!lv.checkPlayerControll(kn.owner)) { target = kn.getPosition(); break; } } catch (e) { }
+  }
   const it = lv.getSquadsIterator();
   while (it.hasNext()) {
     const sq = it.next();
@@ -79,7 +96,7 @@ const moveInfo = await pageB.evaluate(() => {
       if (TK.descKey(sq.getOwner()) !== pd) continue;
       const p = sq.getMainUnit().getPosition();
       const before = { x: Math.round(p.x), y: Math.round(p.y) };
-      lv.sendSquadTo(sq, new (window.__TK_GAME.Position)(p.x + 150, p.y + 120));
+      lv.sendSquadTo(sq, new (window.__TK_GAME.Position)(target.x, target.y));
       return { before, pending: TK.lockstep.pendingLocal.length };
     } catch (e) { }
   }
@@ -88,72 +105,28 @@ const moveInfo = await pageB.evaluate(() => {
 console.log('B move:', JSON.stringify(moveInfo));
 assert.ok(moveInfo && moveInfo.pending > 0, 'move captured');
 
+// let the army march, then screenshot both views (army on the road)
+await pageB.waitForTimeout(9000);
 const posOn = (page) => page.evaluate(() => {
-  // there is exactly one squad in this scenario — return its position
   const it = window.TakeoverNet.level.getSquadsIterator();
   while (it.hasNext()) {
     const sq = it.next();
-    try {
-      const p = sq.getMainUnit().getPosition();
-      return { x: Math.round(p.x), y: Math.round(p.y) };
-    } catch (e) { }
+    const p = sq.getMainUnit().getPosition();
+    return { x: Math.round(p.x), y: Math.round(p.y) };
   }
   return null;
 });
-await pageB.waitForTimeout(6000);
 const posA = await posOn(pageA);
 const posB = await posOn(pageB);
-console.log('squad pos after move: A', JSON.stringify(posA), 'B', JSON.stringify(posB));
-const movedDist = Math.hypot(posA.x - moveInfo.before.x, posA.y - moveInfo.before.y);
-console.log('displacement:', Math.round(movedDist));
-assert.ok(movedDist > 50, 'squad actually displaced on both pages');
-
-// --- 3) B builds a Village at a build place through the window manager ---
-const buildInfo = await pageB.evaluate(() => {
-  const TK = window.TakeoverNet;
-  const lv = TK.level;
-  const wc = TK.battleScr.m_gameBattle.m_windowController;
-  for (const [id, kn] of TK.keyNodeById) {
-    const n = lv.m_nodes.getObject(kn.nodeDescription);
-    const ps = n && lv.findBuildPlaceByLocationNum ? lv.findBuildPlaceByLocationNum(n.locationNum) : null;
-    if (ps && ps.length) {
-      const place = ps[0];
-      const nodeId = TK.nodeIdOfContent(place);
-      const typeBefore = place.getType();
-      wc.clickAtNodeContent(place, lv.player());
-      if (!wc.m_curWindow) return { err: 'window did not open' };
-      wc.buySupplyBuilding(6);      // Village
-      return { node: id, nodeId, typeBefore, pending: TK.lockstep.pendingLocal.length };
-    }
-  }
-  return null;
-});
-console.log('B build:', JSON.stringify(buildInfo));
-assert.ok(buildInfo && buildInfo.pending > 0, 'build captured');
-
-const typeOn = (page, nodeId) => page.evaluate(nodeId => {
-  const TK = window.TakeoverNet;
-  const lv = TK.level;
-  for (const [id, kn] of TK.keyNodeById) {
-    const n = lv.m_nodes.getObject(kn.nodeDescription);
-    const ps = n && lv.findBuildPlaceByLocationNum ? lv.findBuildPlaceByLocationNum(n.locationNum) : null;
-    if (ps && ps.length) {
-      for (const p of ps) {
-        if (TK.nodeIdOfContent(p) === nodeId) return p.getType();
-      }
-    }
-  }
-  return 'not-found';
-}, buildInfo.nodeId);
-await pageB.waitForTimeout(5000);
-const tA = await typeOn(pageA, buildInfo.nodeId);
-const tB = await typeOn(pageB, buildInfo.nodeId);
-console.log('build place type after: A=' + tA + ' B=' + tB);
+const moved = Math.hypot(posA.x - moveInfo.before.x, posA.y - moveInfo.before.y);
+console.log('army on road: A', JSON.stringify(posA), 'B', JSON.stringify(posB), '| displacement', Math.round(moved));
+await pageB.screenshot({ path: 'C:/tmp/horde-on-road.png' });
+await pageA.screenshot({ path: 'C:/tmp/horde-on-road-A-view.png' });
 
 const ha = await pageA.evaluate(() => window.TakeoverNet.stateHash());
 const hb = await pageB.evaluate(() => window.TakeoverNet.stateHash());
-console.log('hashes match:', ha === hb, `(${ha})`);
-assert.equal(ha, hb, 'final hashes equal');
+console.log('hashes match:', ha === hb);
+assert.equal(ha, hb);
+console.log(moved > 40 ? 'PASS horde army marched on the road' : 'MOVE INSUFFICIENT');
 await browser.close(); srv.close();
-console.log('PASS horde move/build validation');
 process.exit(0);

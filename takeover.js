@@ -117917,6 +117917,19 @@ BattleScrProto.initBattleBlock = function () {
     this.m_gameBattle.m_spells = spells;
     this.m_gameBattle.unlockAllSpell(true);
   } catch (e) { console.warn('[TakeoverNet] spell unlock failed', e); }
+  // selection gate: ownership, on the instance (shadows whichever class in
+  // the chain defines the race-based EDA gate)
+  var lvlSelf = TK.level;
+  var origASIEInstance = lvlSelf.activateSavedIconEvent;
+  lvlSelf.activateSavedIconEvent = function (_squad) {
+    if (this.m_savedTypeIconEvent === 0 && _squad != null) {
+      try {
+        if (this.checkPlayerControll(_squad.getOwner())) this.selectSquad(_squad);
+      } catch (e) { }
+      return;
+    }
+    return origASIEInstance.call(this, _squad);
+  };
   TK._wireCapture();
   if (TK.hooks.onBattleReady) TK.hooks.onBattleReady(TK.level);
 };
@@ -118411,11 +118424,34 @@ TK._onMissionOverForce = function (win) {
   TK.active = false;
 };
 
-// E2E: push a wire command into the local queue exactly like a captured
-// player action (relay pipeline: pendingLocal → TICK → TICK_BATCH → apply)
-TK.test.enqueue = function (cmd) {
-  TK.lockstep.pendingLocal.push(cmd);
-};
+  // E2E: push a wire command into the local queue exactly like a captured
+  // player action (relay pipeline: pendingLocal → TICK → TICK_BATCH → apply)
+  TK.test.enqueue = function (cmd) {
+    TK.lockstep.pendingLocal.push(cmd);
+  };
+
+  // The EDA build forbids controlling Westaria (green) units in the first
+  // campaign and lets a Westaria player puppet Empire units; worse, Westaria
+  // buys EMPIRE-race squads (database override), so race-based gates misfire
+  // for the mirrored player. In net battles the selection gate is ownership.
+  // (The method lives on LevelLogic's prototype; LevelVisual inherits it.)
+  var gateHosts = [level_LevelLogic && level_LevelLogic.prototype,
+    level_LevelVisual && level_LevelVisual.prototype];
+  for (var gh = 0; gh < gateHosts.length; gh++) {
+    var gateProto = gateHosts[gh];
+    if (!gateProto || !gateProto.activateSavedIconEvent) continue;
+    var origASIE = gateProto.activateSavedIconEvent;
+    gateProto.activateSavedIconEvent = function (_squad) {
+      if (TK.active && this.m_savedTypeIconEvent === 0 && _squad != null) {
+        try {
+          if (this.checkPlayerControll(_squad.getOwner())) this.selectSquad(_squad);
+        } catch (e) { }
+        return;
+      }
+      return origASIE.call(this, _squad);
+    };
+    break;
+  }
 
 // the campaign company the local save would play (id passed to
 // data_LevelInfo.create); the lobby relays the HOST's id so both pages build
@@ -118429,6 +118465,16 @@ TK.test.getCompanyId = function () {
 };
 
 } catch (e) { console.warn('[TakeoverNet] bridge disabled:', e); } })();
+
+
+
+
+
+
+
+
+
+
 
 
 
