@@ -117877,6 +117877,14 @@ var origInitBattleBlock = BattleScrProto.initBattleBlock;
 BattleScrProto.initBattleBlock = function () {
   if (!TK.active) { return origInitBattleBlock.call(this); }
 
+  // battle-scoped description counters must start identical on both pages:
+  // pages arrive with different battle histories (menu browsing, earlier
+  // matches, the lobby's own level queries) and cross-page references —
+  // owner labels in the state hash, command routing — key on these indices
+  try {
+    ['cmbtnt', 'ndcntnt', 'node', 'road', 'sqd'].forEach(function (k) { base_UniqueDescription.resetCounter(k); });
+  } catch (e) { console.warn('[TakeoverNet] counter reset failed', e); }
+
   var batDef = new GameBattleDef();
   batDef.resManager = this.m_def.resManager;
   batDef.mouseDeveice = this.m_def.mouseDev;
@@ -118534,7 +118542,35 @@ TK.test.getLevelList = function () {
   return out;
 };
 
+// the two playable sides of a level for the lobby's faction picker:
+// side 0 = the campaign's own player, side 1 = the level's first enemy
+// (the PvP mirror pair); labels via engine race names + the game's own
+// Chinese race-name table
+TK.test.getLevelSides = function (levelId) {
+  var out = [{ side: 0, name: '关卡己方' }, { side: 1, name: '关卡敌方' }];
+  try {
+    // createEnemyPlayers() burns the global combatant-description counter —
+    // snapshot and restore so a lobby query can never shift battle numbering
+    var counters = base_UniqueDescription.m_allIndexCounters;
+    var saved = counters ? counters.h['cmbtnt'] : undefined;
+    var cid = Math.floor(levelId / 10), ln = levelId % 10;
+    var li = data_LevelInfo.create(cid, ln);
+    var races = [data_CompanyInfo.create(cid).getRace(), li.createEnemyPlayers()[0].getRace()];
+    if (counters) { if (saved === undefined) delete counters.h['cmbtnt']; else counters.h['cmbtnt'] = saved; }
+    var CN = { 'Rivadis Empire': '西利亚公国', 'Duchy of Westaria': '瑞瓦迪斯帝国', 'Crimson Horde': '卡瑞米森部落', 'Icedales Cult': '艾斯得雷教会' };
+    for (var i = 0; i < 2; i++) {
+      var en = battle_CombotantData.getCombotantName(races[i]);
+      if (en) out[i].name = CN[en] || en;
+    }
+  } catch (e) { }
+  return out;
+};
+
 } catch (e) { console.warn('[TakeoverNet] bridge disabled:', e); } })();
+
+
+
+
 
 
 

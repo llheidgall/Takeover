@@ -72,3 +72,30 @@ test('handleMessage TICK buffers actions', () => {
   assert.equal(out[0].type, 'TICK_BATCH');
   assert.equal(out[0].frame, 0);
 });
+
+test('handleMessage LEVEL stores hostSide and relays it in LEVEL_SET/GAME_START', () => {
+  const room = createRoom('r1', 'pvp');
+  handleMessage(room, { type: 'JOIN', clientId: 'c1' }, () => {});
+  handleMessage(room, { type: 'JOIN', clientId: 'c2' }, () => {});
+  const out = [];
+  handleMessage(room, { type: 'LEVEL', clientId: 'c1', levelId: 13, hostSide: 1 }, msg => out.push(msg));
+  assert.equal(room.levelId, 13);
+  assert.equal(room.hostSide, 1);
+  assert.deepEqual(out.at(-1), { type: 'LEVEL_SET', levelId: 13, hostSide: 1 });
+
+  // guest cannot set level/side (host authority)
+  out.length = 0;
+  handleMessage(room, { type: 'LEVEL', clientId: 'c2', levelId: 0, hostSide: 0 }, msg => out.push(msg));
+  assert.equal(room.levelId, 13);
+  assert.equal(out.length, 0);
+
+  handleMessage(room, { type: 'READY', clientId: 'c1', mode: 'pvp' }, () => {});
+  handleMessage(room, { type: 'READY', clientId: 'c2', mode: 'pvp' }, msg => out.push(msg));
+  assert.equal(out.at(-1).hostSide, 1);
+});
+
+test('validateMessage LEVEL rejects bad hostSide', () => {
+  assert.throws(() => validateMessage({ type: 'LEVEL', clientId: 'c1', levelId: 0, hostSide: 2 }), /hostSide must be 0 or 1/);
+  assert.doesNotThrow(() => validateMessage({ type: 'LEVEL', clientId: 'c1', levelId: 0, hostSide: 0 }));
+  assert.doesNotThrow(() => validateMessage({ type: 'LEVEL', clientId: 'c1', levelId: 0 }));
+});

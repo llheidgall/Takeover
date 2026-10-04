@@ -62,5 +62,38 @@ for (const lv of levels) {
 const good = results.filter(r => r.ok).map(r => r.id);
 console.log('PLAYABLE LEVELS:', JSON.stringify(good));
 console.log('BROKEN LEVELS:', JSON.stringify(results.filter(r => !r.ok)));
+
+// swapped-sides spot check: host plays the enemy side, guest the own side —
+// the mirror must hold regardless of the assignment
+const SWAP_LEVELS = [0, 6, 14, 29];
+for (const lv of SWAP_LEVELS.filter(id => good.includes(id))) {
+  const seed = 2000 + lv * 11;
+  let ok = false, note = '';
+  try {
+    await pageA.evaluate(l => {
+      window.TakeoverNet.lockstep.stop();
+      window.TakeoverNet.activate({ levelId: l, team: 1, seed: 42, startInMs: 50 });
+    }, lv);
+    await pageB.evaluate(l => {
+      window.TakeoverNet.lockstep.stop();
+      window.TakeoverNet.activate({ levelId: l, team: 0, seed: 42, startInMs: 50 });
+    }, lv);
+    await Promise.all([
+      pageA.waitForFunction(() => window.TakeoverNet.level && window.TakeoverNet.level.lockAI === true, null, { timeout: 60000 }),
+      pageB.waitForFunction(() => window.TakeoverNet.level && window.TakeoverNet.level.lockAI === true, null, { timeout: 60000 }),
+    ]);
+    await pageA.evaluate(s => window.TakeoverNet.lockstep.start(s, 'A'), seed);
+    await pageB.evaluate(s => window.TakeoverNet.lockstep.start(s, 'B'), seed);
+    await pageA.waitForTimeout(4000);
+    const ha = await pageA.evaluate(() => window.TakeoverNet.stateHash());
+    const hb = await pageB.evaluate(() => window.TakeoverNet.stateHash());
+    ok = ha === hb;
+    note = 'hash ' + (ok ? '==' : '!=') + ' (' + ha + '/' + hb + ')';
+  } catch (e) {
+    note = 'FAIL: ' + String(e).slice(0, 110);
+  }
+  console.log('SWAP L' + lv + ': ' + (ok ? 'OK' : 'BROKEN') + ' - ' + note);
+  if (!ok) process.exitCode = 1;
+}
 await browser.close(); srv.close();
 process.exit(0);

@@ -39,7 +39,7 @@ export function startServer({ rootDir, port = 8080 }) {
 
   const broadcastLobby = (room) => {
     const payload = { type: 'LOBBY', code: room.code, state: room.started ? 'playing' : 'waiting',
-      levelId: room.levelId, levels: room.levels || undefined,
+      levelId: room.levelId, hostSide: room.hostSide, levels: room.levels || undefined,
       players: Array.from(room.clients.values()).map(c => ({ clientId: c.id, name: c.name || '', ready: !!c.ready })) };
     room.clients.forEach((_, cid) => {
       const target = Array.from(wss.clients).find(c => c.clientId === cid);
@@ -99,7 +99,7 @@ export function startServer({ rootDir, port = 8080 }) {
           ws.roomBroadcast = (payload) => {
             if (payload.type !== 'TICK_BATCH' && payload.type !== 'HASH') {
               log(`room ${roomId} -> ${payload.type}`,
-                payload.type === 'GAME_START' ? `seed=${payload.seed} level=${payload.levelId} clients=[${payload.clients}]` : '');
+                payload.type === 'GAME_START' ? `seed=${payload.seed} level=${payload.levelId} hostSide=${payload.hostSide} clients=[${payload.clients}]` : '');
             }
             room.clients.forEach((_, cid) => {
               const target = Array.from(wss.clients).find(c => c.clientId === cid);

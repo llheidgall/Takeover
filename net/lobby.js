@@ -52,11 +52,14 @@
           msg.players.map(p => (p.name || p.clientId) + (p.ready ? '*ready' : '')).join(', ') + ']');
         roomCode = msg.code;
         if (msg.levels && ui.levelSel) renderLevels(msg.levels);
+        if (msg.hostSide != null) hostSide = msg.hostSide;
         renderPlayers(msg.players, msg.state);
         break;
       case 'LEVEL_SET':
-        log('LEVEL_SET levelId=' + msg.levelId);
+        log('LEVEL_SET levelId=' + msg.levelId + ' hostSide=' + (msg.hostSide || 0));
         if (ui.levelSel) ui.levelSel.value = String(msg.levelId);
+        hostSide = msg.hostSide || 0;
+        renderSides();
         break;
       case 'CHAT':
         if (ui.chatLog) {
@@ -103,7 +106,10 @@
     const TK = window.TakeoverNet;
     if (!TK || !TK.lockstep) { log('FATAL: TakeoverNet bridge incomplete — takeover.js stale? hard-refresh (Ctrl+F5)'); status('游戏桥接未就绪'); return; }
     hidePanel();
-    const team = msg.clients.indexOf(clientId);
+    // team 0 plays the level's own side, team 1 its first enemy; the HOST's
+    // pick (hostSide) assigns the sides, everyone else takes the remaining one
+    const hs = msg.hostSide || 0;
+    const team = (msg.clients[0] === clientId) ? hs : 1 - hs;
     TK.lockstep.start(msg.seed, clientId);
     TK.lockstep.onSendTick = (frame, actions) => {
       if (!startMatch._sentTick) { startMatch._sentTick = true; log('first TICK sent frame=' + frame + ' actions=' + actions.length); }
@@ -128,7 +134,7 @@
       log('mission over -> sending MATCH_END ' + (win ? 'win' : 'lose'));
       send({ type: 'MATCH_END', clientId, result: win ? 'win' : 'lose' });
     };
-    log('activating battle levelId=' + msg.levelId + ' team=' + team + ' companyId=' + msg.companyId + ' xp=' + msg.companyXp + ' in ' + (msg.startInMs || 3000) + 'ms');
+    log('activating battle levelId=' + msg.levelId + ' team=' + team + ' (hostSide=' + hs + ') companyId=' + msg.companyId + ' xp=' + msg.companyXp + ' in ' + (msg.startInMs || 3000) + 'ms');
     TK.activate({ levelId: msg.levelId, team, seed: msg.seed, companyId: msg.companyId, companyXp: msg.companyXp, startInMs: msg.startInMs || 3000 });
     // watchdog: the reported "ready but game never starts" symptom — bark if the battle didn't come up
     setTimeout(() => {
@@ -170,6 +176,23 @@
     if (cur && levels.some(l => String(l.id) === cur)) ui.levelSel.value = cur;
   }
 
+  // ---------- factions ----------
+  // hostSide = which side of the level the HOST plays (0 = level's own side,
+  // 1 = the level's first enemy); everyone else plays the remaining side
+  let hostSide = 0;
+
+  function renderSides() {
+    if (!ui.sideSel) return;
+    const levelId = +(ui.levelSel.value || 0);
+    let sides = null;
+    try { sides = window.TakeoverNet.test.getLevelSides(levelId); } catch (e) { }
+    if (!sides || sides.length !== 2) sides = [{ side: 0, name: '关卡己方' }, { side: 1, name: '关卡敌方' }];
+    ui.sideSel.innerHTML = sides.map(s => `<option value="${s.side}">${s.name}</option>`).join('');
+    ui.sideSel.value = String(isHost ? hostSide : 1 - hostSide);
+    ui.sideSel.disabled = !isHost;
+    ui.sideOpp.textContent = '对方阵营: ' + ((sides.find(s => String(s.side) !== ui.sideSel.value) || {}).name || '?');
+  }
+
   // ---------- UI ----------
   function status(text) { if (ui.status) ui.status.textContent = text; }
 
@@ -185,6 +208,7 @@
     });
     isHost = players.length > 0 && players[0].clientId === clientId;
     if (ui.levelSel) ui.levelSel.disabled = !isHost;
+    renderSides();
     if (ui.codeSpan) ui.codeSpan.textContent = roomCode || '自动匹配';
     if (state === 'playing') hidePanel();
   }
@@ -208,6 +232,7 @@
         </div>
         <div>房间码: <span class="tk-code">----</span></div>
         <select class="tk-level">${(myLevels() || LEVELS).map(l => `<option value="${l.id}">${l.id + 1}. ${l.name}</option>`).join('')}</select>
+        <div class="tk-side-row">我的阵营: <select class="tk-side"></select> <span class="tk-side-opp"></span></div>
         <ul class="tk-players"></ul>
         <button class="tk-ready-btn">准备</button>
         <button class="tk-leave tk-ghost">退出</button>
@@ -223,6 +248,8 @@
       codeSpan: root.querySelector('.tk-code'),
       joinCode: root.querySelector('.tk-join-code'),
       levelSel: root.querySelector('.tk-level'),
+      sideSel: root.querySelector('.tk-side'),
+      sideOpp: root.querySelector('.tk-side-opp'),
       players: root.querySelector('.tk-players'),
       chatLog: root.querySelector('.tk-chat'),
       chatIn: root.querySelector('.tk-chat-in'),
@@ -256,7 +283,12 @@
       status('加入房间中…');
     };
 
-    ui.levelSel.onchange = () => send({ type: 'LEVEL', clientId, levelId: +ui.levelSel.value });
+    ui.levelSel.onchange = () => { send({ type: 'LEVEL', clientId, levelId: +ui.levelSel.value, hostSide }); renderSides(); };
+    ui.sideSel.onchange = () => {
+      hostSide = +(ui.sideSel.value || 0);
+      send({ type: 'LEVEL', clientId, levelId: +ui.levelSel.value, hostSide });
+      renderSides();
+    };
 
     root.querySelector('.tk-ready-btn').onclick = (e) => {
       send({ type: 'READY', clientId, mode: 'pvp' });

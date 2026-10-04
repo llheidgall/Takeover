@@ -21,6 +21,7 @@ export function validateMessage(msg) {
   }
   if (msg.type === 'LEVEL') {
     if (!Number.isInteger(msg.levelId) || msg.levelId < 0) throw new Error('levelId must be a non-negative integer');
+    if (msg.hostSide !== undefined && ![0, 1].includes(msg.hostSide)) throw new Error('hostSide must be 0 or 1');
   }
   if (msg.type === 'HASH') {
     if (typeof msg.frame !== 'number' || msg.frame < 0) throw new Error('frame negative');
@@ -43,6 +44,7 @@ export function createRoom(id, mode, code = null) {
     code,
     mode,
     levelId: 0,
+    hostSide: 0,
     companyId: null,
     companyXp: null,
     levels: null,
@@ -67,7 +69,7 @@ export function handleMessage(room, msg, broadcast) {
       room.readyCount++;
       if (room.readyCount === room.clients.size && room.clients.size === 2) {
         room.started = true;
-        broadcast({ type: 'GAME_START', seed: room.seed, levelId: room.levelId, companyId: room.companyId,
+        broadcast({ type: 'GAME_START', seed: room.seed, levelId: room.levelId, hostSide: room.hostSide, companyId: room.companyId,
           companyXp: room.companyXp, startInMs: 3000, clients: Array.from(room.clients.keys()) });
       }
     }
@@ -93,7 +95,8 @@ export function handleMessage(room, msg, broadcast) {
     const host = room.clients.keys().next().value;   // join order: first client is the host
     if (msg.clientId === host) {
       room.levelId = msg.levelId;
-      broadcast({ type: 'LEVEL_SET', levelId: room.levelId });
+      if (msg.hostSide !== undefined) room.hostSide = msg.hostSide;
+      broadcast({ type: 'LEVEL_SET', levelId: room.levelId, hostSide: room.hostSide });
     }
   }
 
