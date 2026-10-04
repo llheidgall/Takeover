@@ -22,6 +22,13 @@ export function validateMessage(msg) {
   if (msg.type === 'LEVEL') {
     if (!Number.isInteger(msg.levelId) || msg.levelId < 0) throw new Error('levelId must be a non-negative integer');
     if (msg.hostSide !== undefined && ![0, 1].includes(msg.hostSide)) throw new Error('hostSide must be 0 or 1');
+    if (msg.scenario !== undefined && msg.scenario !== null) {
+      const sc = msg.scenario;
+      if (typeof sc !== 'object' || Array.isArray(sc)) throw new Error('scenario must be an object');
+      if (JSON.stringify(sc).length > 65536) throw new Error('scenario too large');
+      if (sc.nodes !== undefined && !Array.isArray(sc.nodes)) throw new Error('scenario.nodes must be an array');
+      if (sc.squads !== undefined && !Array.isArray(sc.squads)) throw new Error('scenario.squads must be an array');
+    }
   }
   if (msg.type === 'HASH') {
     if (typeof msg.frame !== 'number' || msg.frame < 0) throw new Error('frame negative');
@@ -45,6 +52,7 @@ export function createRoom(id, mode, code = null) {
     mode,
     levelId: 0,
     hostSide: 0,
+    scenario: null,
     companyId: null,
     companyXp: null,
     levels: null,
@@ -69,7 +77,8 @@ export function handleMessage(room, msg, broadcast) {
       room.readyCount++;
       if (room.readyCount === room.clients.size && room.clients.size === 2) {
         room.started = true;
-        broadcast({ type: 'GAME_START', seed: room.seed, levelId: room.levelId, hostSide: room.hostSide, companyId: room.companyId,
+        broadcast({ type: 'GAME_START', seed: room.seed, levelId: room.levelId, hostSide: room.hostSide,
+          scenario: room.scenario || undefined, companyId: room.companyId,
           companyXp: room.companyXp, startInMs: 3000, clients: Array.from(room.clients.keys()) });
       }
     }
@@ -96,7 +105,8 @@ export function handleMessage(room, msg, broadcast) {
     if (msg.clientId === host) {
       room.levelId = msg.levelId;
       if (msg.hostSide !== undefined) room.hostSide = msg.hostSide;
-      broadcast({ type: 'LEVEL_SET', levelId: room.levelId, hostSide: room.hostSide });
+      room.scenario = msg.scenario === undefined ? room.scenario : msg.scenario;
+      broadcast({ type: 'LEVEL_SET', levelId: room.levelId, hostSide: room.hostSide, scenario: room.scenario || undefined });
     }
   }
 

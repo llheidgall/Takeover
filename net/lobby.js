@@ -11,6 +11,7 @@
   const genCode = () => Array.from({ length: 4 }, () => CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]).join('');
 
   let ws = null;
+  let inLobby = false;
   let clientId = null;
   let myName = null;
   let roomCode = null;
@@ -48,6 +49,7 @@
         status('');
         break;
       case 'LOBBY':
+        inLobby = true;
         log('LOBBY code=' + msg.code + ' state=' + msg.state + ' players=[' +
           msg.players.map(p => (p.name || p.clientId) + (p.ready ? '*ready' : '')).join(', ') + ']');
         roomCode = msg.code;
@@ -56,10 +58,13 @@
         renderPlayers(msg.players, msg.state);
         break;
       case 'LEVEL_SET':
-        log('LEVEL_SET levelId=' + msg.levelId + ' hostSide=' + (msg.hostSide || 0));
+        log('LEVEL_SET levelId=' + msg.levelId + ' hostSide=' + (msg.hostSide || 0) +
+          (msg.scenario != null ? ' +custom-start' : ''));
         if (ui.levelSel) ui.levelSel.value = String(msg.levelId);
         hostSide = msg.hostSide || 0;
         renderSides();
+        if (msg.scenario != null) status('房主启用了自定义开局');
+        else if (ui.status && ui.status.textContent === '房主启用了自定义开局') status('');
         break;
       case 'CHAT':
         if (ui.chatLog) {
@@ -135,7 +140,7 @@
       send({ type: 'MATCH_END', clientId, result: win ? 'win' : 'lose' });
     };
     log('activating battle levelId=' + msg.levelId + ' team=' + team + ' (hostSide=' + hs + ') companyId=' + msg.companyId + ' xp=' + msg.companyXp + ' in ' + (msg.startInMs || 3000) + 'ms');
-    TK.activate({ levelId: msg.levelId, team, seed: msg.seed, companyId: msg.companyId, companyXp: msg.companyXp, startInMs: msg.startInMs || 3000 });
+    TK.activate({ levelId: msg.levelId, team, seed: msg.seed, companyId: msg.companyId, companyXp: msg.companyXp, scenario: msg.scenario || null, startInMs: msg.startInMs || 3000 });
     // watchdog: the reported "ready but game never starts" symptom — bark if the battle didn't come up
     setTimeout(() => {
       if (TK.lockstep.inMatch && !TK.level) {
@@ -191,6 +196,19 @@
     ui.sideSel.value = String(isHost ? hostSide : 1 - hostSide);
     ui.sideSel.disabled = !isHost;
     ui.sideOpp.textContent = '对方阵营: ' + ((sides.find(s => String(s.side) !== ui.sideSel.value) || {}).name || '?');
+  }
+
+  // relays the host's whole selection: level + side + custom-start scenario
+  function sendLevelSelection() {
+    if (!inLobby) return;                    // edits before joining stay local
+    let scenario = null;
+    try { scenario = window.TakeoverNet.editor ? window.TakeoverNet.editor.getScenario() : null; } catch (e) { }
+    // a scenario is authored for one level; enabling it pins the lobby to it
+    if (scenario && Number.isInteger(scenario.levelId) && ui.levelSel) {
+      ui.levelSel.value = String(scenario.levelId);
+      renderSides();
+    }
+    send({ type: 'LEVEL', clientId, levelId: +ui.levelSel.value, hostSide, scenario });
   }
 
   // ---------- UI ----------
@@ -283,11 +301,13 @@
       status('加入房间中…');
     };
 
-    ui.levelSel.onchange = () => { send({ type: 'LEVEL', clientId, levelId: +ui.levelSel.value, hostSide }); renderSides(); };
+    // relays the host's whole selection: level + side + custom-start scenario
+    // (the editor's draft, read live so editor edits re-send automatically)
+    window.__tkLobbySendLevel = sendLevelSelection;
+    ui.levelSel.onchange = sendLevelSelection;
     ui.sideSel.onchange = () => {
       hostSide = +(ui.sideSel.value || 0);
-      send({ type: 'LEVEL', clientId, levelId: +ui.levelSel.value, hostSide });
-      renderSides();
+      sendLevelSelection();
     };
 
     root.querySelector('.tk-ready-btn').onclick = (e) => {

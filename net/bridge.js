@@ -149,7 +149,66 @@ BattleScrProto.initBattleBlock = function () {
     };
   }
   TK._wireCapture();
+  // custom start ("自定义开局"): apply the relayed scenario identically on
+  // both pages BEFORE the first sim update — gold/mana, key-node ownership
+  // and starting squads; all resolutions are deterministic
+  if (TK.matchConfig && TK.matchConfig.scenario) {
+    try { TK.applyScenario(TK.level, TK.matchConfig.scenario); } catch (e) { console.warn('[TakeoverNet] scenario apply failed', e); }
+  }
   if (TK.hooks.onBattleReady) TK.hooks.onBattleReady(TK.level);
+};
+
+// ---- custom start: scenario application ----
+// side 0 = the level's own side (campaign player), side 1 = the level's first
+// enemy; each page resolves them through its mirror position (team 0 plays
+// side 0, team 1 plays side 1)
+TK.scenarioSideCombatant = function (level, side) {
+  var team1 = TK.matchConfig && TK.matchConfig.team === 1;
+  var own = level.m_def.player;
+  var other = level.m_def.enemyPlayers[0];
+  if (side === 0) return team1 ? other : own;
+  if (side === 1) return team1 ? own : other;
+  return null;
+};
+
+TK.applyScenario = function (level, sc) {
+  var sidesC = [TK.scenarioSideCombatant(level, 0), TK.scenarioSideCombatant(level, 1)];
+  // 1) starting resources (direct setters: no mission-stat bookkeeping)
+  for (var i = 0; i < 2; i++) {
+    var c = sidesC[i];
+    if (!c) continue;
+    if (sc.gold && sc.gold[i] != null) c.__setGold(Math.max(0, Math.round(sc.gold[i])));
+    if (sc.mana && sc.mana[i] != null) c.__setMana(Math.max(0, Math.round(sc.mana[i])));
+  }
+  // 2) key-node ownership overrides, in sorted order for cross-page parity
+  var nodeIds = (sc.nodes || []).map(function (n) { return n && n.id; }).filter(Boolean).sort();
+  for (var j = 0; j < nodeIds.length; j++) {
+    var spec = (sc.nodes || []).filter(function (n) { return n && n.id === nodeIds[j]; })[0];
+    var kn = TK.keyNodeById ? TK.keyNodeById.get(spec.id) : null;
+    var owner = TK.scenarioSideCombatant(level, spec.owner);
+    if (kn && owner && kn.owner && !owner.description.compare(kn.owner)) {
+      level.captureNode(owner.description, kn);
+    }
+  }
+  // 3) starting squads (free spawns: no gold deducted), relay order
+  for (var m = 0; m < (sc.squads || []).length; m++) {
+    var sp = sc.squads[m];
+    var kn3 = TK.keyNodeById ? TK.keyNodeById.get(sp.node) : null;
+    var own3 = TK.scenarioSideCombatant(level, sp.owner);
+    if (!kn3 || !own3) continue;
+    var ut = window.__TK_GAME.CombatUnitData.getUnitTypeByID(sp.unit | 0);
+    var stat = own3.getArmyStateByType(ut);
+    if (!stat) continue;
+    var n = Math.max(1, Math.min(5, sp.n | 0 || 1));
+    for (var u = 0; u < n; u++) {
+      var fsq = level.createFSquad(own3.description, stat, own3.createArmyStatBonus(stat));
+      level.registryNewSquad(fsq);
+      level.enableIconEventForSquad(fsq);
+      fsq.forceMoveToKeyNode(kn3);
+      fsq.addXP(battle_squad_UnitSet.getLevelXP(kn3.getLevel()));
+      level.m_guiMustUpdate = true;
+    }
+  }
 };
 
 TK._onMissionOver = function (stat) {
@@ -182,6 +241,23 @@ TK.test.nodeOwners = function () {
 TK.test.playerRaceIdx = function () { return TK.level.player().getRace()._hx_index; };
 TK.test.enemyRaceIdx = function () { return TK.level.m_def.enemyPlayers[0].getRace()._hx_index; };
 TK.test.gameApp = function () { return GameApp.instance(); };
+
+// scenario editor: the level's key nodes with ownership mapped to scenario
+// sides (0 = level's own side, 1 = its first enemy, -1 = third faction)
+TK.test.getEditorNodes = function () {
+  var out = [];
+  if (!TK.level || !TK.keyNodeById) return out;
+  var s0 = TK.scenarioSideCombatant(TK.level, 0);
+  var s1 = TK.scenarioSideCombatant(TK.level, 1);
+  var k0 = s0 ? TK.descKey(s0.description) : null;
+  var k1 = s1 ? TK.descKey(s1.description) : null;
+  TK.keyNodeById.forEach(function (kn, id) {
+    var own = TK.descKey(kn.owner);
+    out.push({ id: id, side: own === k0 ? 0 : (own === k1 ? 1 : -1) });
+  });
+  out.sort(function (a, b) { return String(a.id) < String(b.id) ? -1 : (String(a.id) > String(b.id) ? 1 : 0); });
+  return out;
+};
 
 // ---- patch 2: command capture / injection ----
 // Capture ONLY at player-intent boundaries (window action dispatch, spell

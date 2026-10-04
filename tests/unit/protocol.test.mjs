@@ -81,7 +81,7 @@ test('handleMessage LEVEL stores hostSide and relays it in LEVEL_SET/GAME_START'
   handleMessage(room, { type: 'LEVEL', clientId: 'c1', levelId: 13, hostSide: 1 }, msg => out.push(msg));
   assert.equal(room.levelId, 13);
   assert.equal(room.hostSide, 1);
-  assert.deepEqual(out.at(-1), { type: 'LEVEL_SET', levelId: 13, hostSide: 1 });
+  assert.deepEqual(out.at(-1), { type: 'LEVEL_SET', levelId: 13, hostSide: 1, scenario: undefined });
 
   // guest cannot set level/side (host authority)
   out.length = 0;
@@ -98,4 +98,30 @@ test('validateMessage LEVEL rejects bad hostSide', () => {
   assert.throws(() => validateMessage({ type: 'LEVEL', clientId: 'c1', levelId: 0, hostSide: 2 }), /hostSide must be 0 or 1/);
   assert.doesNotThrow(() => validateMessage({ type: 'LEVEL', clientId: 'c1', levelId: 0, hostSide: 0 }));
   assert.doesNotThrow(() => validateMessage({ type: 'LEVEL', clientId: 'c1', levelId: 0 }));
+});
+
+test('validateMessage LEVEL scenario guards', () => {
+  assert.throws(() => validateMessage({ type: 'LEVEL', clientId: 'c1', levelId: 0, scenario: 'x' }), /scenario must be an object/);
+  assert.throws(() => validateMessage({ type: 'LEVEL', clientId: 'c1', levelId: 0, scenario: [1] }), /scenario must be an object/);
+  assert.throws(() => validateMessage({ type: 'LEVEL', clientId: 'c1', levelId: 0, scenario: { nodes: 'x' } }), /scenario.nodes must be an array/);
+  assert.doesNotThrow(() => validateMessage({ type: 'LEVEL', clientId: 'c1', levelId: 0, scenario: { gold: [100, null], nodes: [], squads: [{ node: '1_1', owner: 0, unit: 2, n: 1 }] } }));
+});
+
+test('handleMessage LEVEL stores scenario and relays it; guest cannot set it', () => {
+  const room = createRoom('r1', 'pvp');
+  handleMessage(room, { type: 'JOIN', clientId: 'c1' }, () => {});
+  handleMessage(room, { type: 'JOIN', clientId: 'c2' }, () => {});
+  const out = [];
+  const sc = { v: 1, levelId: 3, gold: [1000, 500], nodes: [], squads: [] };
+  handleMessage(room, { type: 'LEVEL', clientId: 'c1', levelId: 3, hostSide: 0, scenario: sc }, msg => out.push(msg));
+  assert.deepEqual(room.scenario, sc);
+  assert.deepEqual(out.at(-1).scenario, sc);
+
+  out.length = 0;
+  handleMessage(room, { type: 'LEVEL', clientId: 'c2', levelId: 0, hostSide: 0, scenario: { v: 9 } }, msg => out.push(msg));
+  assert.deepEqual(room.scenario, sc, 'guest scenario ignored');
+
+  // disabling: host sends scenario null
+  handleMessage(room, { type: 'LEVEL', clientId: 'c1', levelId: 3, hostSide: 0, scenario: null }, msg => out.push(msg));
+  assert.equal(room.scenario, null);
 });

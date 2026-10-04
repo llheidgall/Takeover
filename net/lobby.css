@@ -121,3 +121,57 @@
 #tk-result .tk-result-box.tk-win { color: #7ce38b; }
 #tk-result .tk-result-box.tk-lose { color: #ff8a80; }
 #tk-result .tk-result-sub { font-size: 14px; font-weight: 400; color: #bbb; margin-top: 10px; }
+
+/* ---------- 自定义开局编辑器 ---------- */
+#tk-editor {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  background: rgba(0, 0, 0, 0.55);
+  font-family: "Microsoft YaHei", Arial, sans-serif;
+  color: #ddd;
+}
+#tk-editor.tk-ed-open { display: flex; align-items: center; justify-content: center; }
+#tk-editor .tk-ed-box {
+  width: 560px;
+  max-height: 86vh;
+  overflow-y: auto;
+  background: #1f1f2e;
+  border-radius: 12px;
+  padding: 14px 16px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
+}
+#tk-editor h3 { margin: 0 0 10px; color: #fff; font-size: 16px; }
+#tk-editor .tk-ed-row { display: flex; align-items: center; gap: 6px; margin: 6px 0; flex-wrap: wrap; }
+#tk-editor .tk-ed-row input[type="number"] { width: 76px; }
+#tk-editor .tk-ed-sub { margin: 10px 0 4px; font-size: 13px; color: #ffd76f; }
+#tk-editor .tk-ed-hint { font-size: 12px; color: #8f8fa8; margin: 4px 0; }
+#tk-editor input, #tk-editor select, #tk-editor textarea, #tk-editor button {
+  font-size: 13px;
+  border: 1px solid #44475f;
+  border-radius: 6px;
+  background: #14141d;
+  color: #eee;
+  padding: 4px 6px;
+  box-sizing: border-box;
+}
+#tk-editor button { cursor: pointer; background: #2b2b40; }
+#tk-editor button.tk-ghost { background: transparent; }
+#tk-editor textarea { width: 100%; margin-top: 6px; font-family: Consolas, monospace; }
+#tk-editor .tk-ed-scroll {
+  max-height: 170px;
+  overflow-y: auto;
+  border: 1px solid #34344a;
+  border-radius: 8px;
+  padding: 6px;
+  background: #17171f;
+}
+#tk-editor .tk-sc-nrow, #tk-editor .tk-sc-qrow {
+  display: flex; align-items: center; gap: 6px; margin: 3px 0;
+}
+#tk-editor .tk-sc-nid { width: 64px; font-family: Consolas, monospace; font-size: 12px; color: #9fd0ff; }
+#tk-editor .tk-sc-nown { flex: 1; font-size: 12px; color: #8f8fa8; }
+#tk-editor .tk-sc-nrow select, #tk-editor .tk-sc-qrow select { width: auto; min-width: 110px; }
+#tk-editor .tk-sc-close { margin-top: 10px; width: 100%; padding: 7px; }
+#tk-lobby .tk-ed-open-btn { margin: 4px 0 8px; width: 100%; }
