@@ -40,9 +40,16 @@ const mapDef = {
     { id: 40, x: 170, y: 330, type: 'town', color: 'blue' },
     { id: 50, x: 360, y: 350, type: 'castle', color: 'blue' },
     { id: 60, x: 560, y: 330, type: 'town', color: 'red' },
+    // special node types: the ogre branch reads marker.get_x()/get_y()
+    { id: 70, x: 250, y: 200, type: 'ogre', color: 'green' },
+    { id: 80, x: 470, y: 200, type: 'ogre', color: 'purple' },
+    { id: 90, x: 300, y: 150, type: 'chest', color: 'red' },
+    { id: 100, x: 420, y: 290, type: 'build', color: 'blue' },
+    { id: 110, x: 300, y: 300, type: 'build', color: 'green' },
   ],
   edges: [['010', '020'], ['010', '040'], ['020', '030'], ['030', '060'], ['040', '050'],
-          ['050', '060'], ['020', '060'], ['030', '050'], ['010', '030'], ['040', '020']],
+          ['050', '060'], ['020', '060'], ['030', '050'], ['010', '030'], ['040', '020'],
+          ['070', '020'], ['080', '030'], ['090', '020'], ['100', '050'], ['110', '040']],
 };
 const seats = await pages[0].evaluate(d => {
   const id = window.TakeoverNet.test.registerCustomMap(d);

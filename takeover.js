@@ -118179,10 +118179,15 @@ TK.test.registerCustomMap = function (def) {
 
 TK.customMarkerContainer = function (def) {
   var kids = [];
+  // the parser branches poke at display-list methods (the ogre-sentry branch
+  // calls get_x()/get_y() directly, node placement goes through
+  // localToGlobal), so the synthetic markers implement the whole surface
   var mk = function (name, cls, x, y) {
     return { get_name: function () { return name; },
       userData: { ui_creator_class_name_: cls },
-      localToGlobal: function () { return { x: x, y: y } } };
+      get_x: function () { return x; }, get_y: function () { return y; },
+      set_x: function (v) { x = v; }, set_y: function (v) { y = v; },
+      localToGlobal: function () { return { x: x, y: y }; } };
   };
   def.nodes.forEach(function (n) {
     var cls = TK.__NODE_TYPE[n.type] || TK.__NODE_TYPE.empty;
@@ -118962,6 +118967,8 @@ TK.test.getLevelSides = function (levelId) {
 };
 
 } catch (e) { console.warn('[TakeoverNet] bridge disabled:', e); } })();
+
+
 
 
 
