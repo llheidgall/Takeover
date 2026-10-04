@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 
 const all = process.argv.includes('--all');
 const tests = process.argv.slice(2).filter(a => !a.startsWith('--'));
-const list = tests.length ? tests : (all ? ['bridge-init', 'command-inject', 'lockstep-determinism', 'regression-singleplayer', 'lobby-full-flow', 'pvp-match', 'scenario-match', 'editor-smoke'] : []);
+const list = tests.length ? tests : (all ? ['bridge-init', 'command-inject', 'lockstep-determinism', 'regression-singleplayer', 'lobby-full-flow', 'pvp-match', 'scenario-match', 'editor-smoke', 'custom-map'] : []);
 
 if (!list.length) {
   console.log('usage: node tests/e2e/run-all.mjs [--all | test1 test2 ...]');

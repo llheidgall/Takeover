@@ -81,7 +81,7 @@ test('handleMessage LEVEL stores hostSide and relays it in LEVEL_SET/GAME_START'
   handleMessage(room, { type: 'LEVEL', clientId: 'c1', levelId: 13, hostSide: 1 }, msg => out.push(msg));
   assert.equal(room.levelId, 13);
   assert.equal(room.hostSide, 1);
-  assert.deepEqual(out.at(-1), { type: 'LEVEL_SET', levelId: 13, hostSide: 1, scenario: undefined });
+  assert.deepEqual(out.at(-1), { type: 'LEVEL_SET', levelId: 13, hostSide: 1, scenario: undefined, mapDef: undefined });
 
   // guest cannot set level/side (host authority)
   out.length = 0;
@@ -124,4 +124,26 @@ test('handleMessage LEVEL stores scenario and relays it; guest cannot set it', (
   // disabling: host sends scenario null
   handleMessage(room, { type: 'LEVEL', clientId: 'c1', levelId: 3, hostSide: 0, scenario: null }, msg => out.push(msg));
   assert.equal(room.scenario, null);
+});
+
+test('validateMessage LEVEL mapDef guards', () => {
+  assert.throws(() => validateMessage({ type: 'LEVEL', clientId: 'c1', levelId: 100, mapDef: 'x' }), /mapDef must be an object/);
+  assert.throws(() => validateMessage({ type: 'LEVEL', clientId: 'c1', levelId: 100, mapDef: { nodes: 'x' } }), /mapDef.nodes must be an array/);
+  assert.throws(() => validateMessage({ type: 'LEVEL', clientId: 'c1', levelId: 100, mapDef: { nodes: new Array(201).fill({}) } }), /mapDef.nodes too many/);
+  assert.throws(() => validateMessage({ type: 'LEVEL', clientId: 'c1', levelId: 100, mapDef: { nodes: [], edges: 'x' } }), /mapDef.edges must be an array/);
+  assert.doesNotThrow(() => validateMessage({ type: 'LEVEL', clientId: 'c1', levelId: 100, mapDef: { name: 'm', baseLevel: 19, nodes: [{ id: 10, x: 1, y: 2, type: 'castle', color: 'green' }], edges: [] } }));
+});
+
+test('handleMessage LEVEL stores mapDef and relays it; guest cannot set it', () => {
+  const room = createRoom('r1', 'pvp');
+  handleMessage(room, { type: 'JOIN', clientId: 'c1' }, () => {});
+  handleMessage(room, { type: 'JOIN', clientId: 'c2' }, () => {});
+  const out = [];
+  const md = { name: 'm', baseLevel: 19, nodes: [], edges: [] };
+  handleMessage(room, { type: 'LEVEL', clientId: 'c1', levelId: 100, hostSide: 0, mapDef: md }, msg => out.push(msg));
+  assert.deepEqual(room.mapDef, md);
+  assert.deepEqual(out.at(-1).mapDef, md);
+  out.length = 0;
+  handleMessage(room, { type: 'LEVEL', clientId: 'c2', levelId: 0, hostSide: 0, mapDef: { v: 9 } }, msg => out.push(msg));
+  assert.deepEqual(room.mapDef, md, 'guest mapDef ignored');
 });

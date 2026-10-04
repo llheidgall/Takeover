@@ -140,7 +140,7 @@
       send({ type: 'MATCH_END', clientId, result: win ? 'win' : 'lose' });
     };
     log('activating battle levelId=' + msg.levelId + ' team=' + team + ' (hostSide=' + hs + ') companyId=' + msg.companyId + ' xp=' + msg.companyXp + ' in ' + (msg.startInMs || 3000) + 'ms');
-    TK.activate({ levelId: msg.levelId, team, seed: msg.seed, companyId: msg.companyId, companyXp: msg.companyXp, scenario: msg.scenario || null, startInMs: msg.startInMs || 3000 });
+    TK.activate({ levelId: msg.levelId, team, seed: msg.seed, companyId: msg.companyId, companyXp: msg.companyXp, scenario: msg.scenario || null, mapDef: msg.mapDef || null, startInMs: msg.startInMs || 3000 });
     // watchdog: the reported "ready but game never starts" symptom — bark if the battle didn't come up
     setTimeout(() => {
       if (TK.lockstep.inMatch && !TK.level) {
@@ -208,7 +208,12 @@
       ui.levelSel.value = String(scenario.levelId);
       renderSides();
     }
-    send({ type: 'LEVEL', clientId, levelId: +ui.levelSel.value, hostSide, scenario });
+    // custom maps (id 100+) travel with their full definition
+    let mapDef = null;
+    if (+ui.levelSel.value >= 100) {
+      try { mapDef = window.TakeoverNet.test.getCustomMapDef(+ui.levelSel.value); } catch (e) { }
+    }
+    send({ type: 'LEVEL', clientId, levelId: +ui.levelSel.value, hostSide, scenario, mapDef });
   }
 
   // ---------- UI ----------

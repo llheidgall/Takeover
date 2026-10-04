@@ -52,6 +52,45 @@ await page.waitForFunction(() => document.querySelectorAll('#tk-editor .tk-sc-qr
 const sq = await page.evaluate(() => window.TakeoverNet.editor.getScenario().squads);
 assert.equal(sq.length, 1, 'squad row added to draft');
 
+// ---- custom map tab: place nodes on the canvas, save, list integration ----
+await page.click('.tk-tab-map');
+await page.waitForSelector('.tk-pane-map:not([style*="display: none"])', { timeout: 5000 });
+const cv = page.locator('#tk-editor .tk-mp-canvas');
+// set node type to castle, place two castles + connect
+await page.selectOption('.tk-mp-type', 'castle');
+await page.selectOption('.tk-mp-color', 'green');
+await cv.click({ position: { x: 140, y: 90 } });
+await page.selectOption('.tk-mp-color', 'red');
+await cv.click({ position: { x: 560, y: 330 } });
+// towns between them
+await page.selectOption('.tk-mp-type', 'town');
+await cv.click({ position: { x: 350, y: 120 } });
+await cv.click({ position: { x: 350, y: 320 } });
+// edge mode: connect node1-node3 and node2-node4
+await page.click('.tk-mp-t-edge');
+const boxes = await cv.boundingBox();
+const pt = (x, y) => ({ x: Math.round(boxes.x + x * (boxes.width / 720)), y: Math.round(boxes.y + y * (boxes.height / 440)) });
+await page.mouse.click(pt(140, 90).x, pt(140, 90).y);
+await page.mouse.click(pt(350, 320).x, pt(350, 320).y);
+await page.mouse.click(pt(350, 120).x, pt(350, 120).y);
+await page.mouse.click(pt(560, 330).x, pt(560, 330).y);
+const draft = await page.evaluate(() => ({
+  nodes: (window.TakeoverNet.test.getLevelList().filter(l => l.id >= 100)).length,
+}));
+void draft;
+// save -> appears in the level list
+await page.click('.tk-mp-save');
+await page.waitForFunction(() => window.TakeoverNet.test.getLevelList().some(l => l.id >= 100), null, { timeout: 10000 });
+const saved = await page.evaluate(() => {
+  const all = JSON.parse(localStorage.getItem('tk-custom-maps') || '{}');
+  const id = Object.keys(all)[0];
+  return { id: +id, nodes: all[id].nodes.length, edges: all[id].edges.length };
+});
+assert.equal(saved.nodes, 4, '4 nodes saved (got ' + saved.nodes + ')');
+assert.ok(saved.edges >= 2, 'edges saved (got ' + saved.edges + ')');
+assert.ok(saved.id >= 100, 'saved with id 100+');
+console.log('map editor draft saved:', JSON.stringify(saved));
+
 await browser.close(); srv.close();
 console.log('PASS');
 process.exit(0);

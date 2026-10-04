@@ -29,6 +29,14 @@ export function validateMessage(msg) {
       if (sc.nodes !== undefined && !Array.isArray(sc.nodes)) throw new Error('scenario.nodes must be an array');
       if (sc.squads !== undefined && !Array.isArray(sc.squads)) throw new Error('scenario.squads must be an array');
     }
+    if (msg.mapDef !== undefined && msg.mapDef !== null) {
+      const md = msg.mapDef;
+      if (typeof md !== 'object' || Array.isArray(md)) throw new Error('mapDef must be an object');
+      if (JSON.stringify(md).length > 131072) throw new Error('mapDef too large');
+      if (!Array.isArray(md.nodes)) throw new Error('mapDef.nodes must be an array');
+      if (md.nodes.length > 200) throw new Error('mapDef.nodes too many');
+      if (md.edges !== undefined && !Array.isArray(md.edges)) throw new Error('mapDef.edges must be an array');
+    }
   }
   if (msg.type === 'HASH') {
     if (typeof msg.frame !== 'number' || msg.frame < 0) throw new Error('frame negative');
@@ -53,6 +61,7 @@ export function createRoom(id, mode, code = null) {
     levelId: 0,
     hostSide: 0,
     scenario: null,
+    mapDef: null,
     companyId: null,
     companyXp: null,
     levels: null,
@@ -78,7 +87,7 @@ export function handleMessage(room, msg, broadcast) {
       if (room.readyCount === room.clients.size && room.clients.size === 2) {
         room.started = true;
         broadcast({ type: 'GAME_START', seed: room.seed, levelId: room.levelId, hostSide: room.hostSide,
-          scenario: room.scenario || undefined, companyId: room.companyId,
+          scenario: room.scenario || undefined, mapDef: room.mapDef || undefined, companyId: room.companyId,
           companyXp: room.companyXp, startInMs: 3000, clients: Array.from(room.clients.keys()) });
       }
     }
@@ -106,7 +115,8 @@ export function handleMessage(room, msg, broadcast) {
       room.levelId = msg.levelId;
       if (msg.hostSide !== undefined) room.hostSide = msg.hostSide;
       room.scenario = msg.scenario === undefined ? room.scenario : msg.scenario;
-      broadcast({ type: 'LEVEL_SET', levelId: room.levelId, hostSide: room.hostSide, scenario: room.scenario || undefined });
+      room.mapDef = msg.mapDef === undefined ? room.mapDef : msg.mapDef;
+      broadcast({ type: 'LEVEL_SET', levelId: room.levelId, hostSide: room.hostSide, scenario: room.scenario || undefined, mapDef: room.mapDef || undefined });
     }
   }
 

@@ -48,7 +48,7 @@ test('host LEVEL sets room level and broadcasts LEVEL_SET; guest cannot', () => 
   const out = [];
   handleMessage(room, { type: 'LEVEL', clientId: 'c1', levelId: 2 }, m => out.push(m));
   assert.equal(room.levelId, 2);
-  assert.deepEqual(out, [{ type: 'LEVEL_SET', levelId: 2, hostSide: 0, scenario: undefined }]);
+  assert.deepEqual(out, [{ type: 'LEVEL_SET', levelId: 2, hostSide: 0, scenario: undefined, mapDef: undefined }]);
   out.length = 0;
   handleMessage(room, { type: 'LEVEL', clientId: 'c2', levelId: 5 }, m => out.push(m));
   assert.equal(room.levelId, 2);       // unchanged

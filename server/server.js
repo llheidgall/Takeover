@@ -39,7 +39,7 @@ export function startServer({ rootDir, port = 8080 }) {
 
   const broadcastLobby = (room) => {
     const payload = { type: 'LOBBY', code: room.code, state: room.started ? 'playing' : 'waiting',
-      levelId: room.levelId, hostSide: room.hostSide, scenario: room.scenario || undefined, levels: room.levels || undefined,
+      levelId: room.levelId, hostSide: room.hostSide, scenario: room.scenario || undefined, mapDef: room.mapDef || undefined, levels: room.levels || undefined,
       players: Array.from(room.clients.values()).map(c => ({ clientId: c.id, name: c.name || '', ready: !!c.ready })) };
     room.clients.forEach((_, cid) => {
       const target = Array.from(wss.clients).find(c => c.clientId === cid);

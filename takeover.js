@@ -117847,17 +117847,32 @@ TK.activate = function (cfg) {
   TK.matchConfig = cfg; TK.active = true;
   setTimeout(function () {
     try {
-      // levelId encodes campaign+mission (companyId*10 + levelNum, 0..29);
-      // the chosen campaign dictates the combatants on BOTH pages — force the
-      // same company selected before createPlayer so differing local saves
-      // (race/upgrades) cannot desync the sims
-      var campId = Math.floor(cfg.levelId / 10), levelNum = cfg.levelId % 10;
+      var custom = cfg.levelId >= TK.CUSTOM_MAP_BASE;
+      if (custom && cfg.mapDef) { cfg.mapDef.id = cfg.levelId; TK.test.registerCustomMap(cfg.mapDef); }
+      var campId, levelNum;
+      if (custom) {
+        var cdef = TK.customMaps[cfg.levelId];
+        campId = cdef ? cdef.camp : 0;
+        levelNum = cfg.levelId - TK.CUSTOM_MAP_BASE;
+      } else {
+        // levelId encodes campaign+mission (companyId*10 + levelNum, 0..29);
+        // the chosen campaign dictates the combatants on BOTH pages — force the
+        // same company selected before createPlayer so differing local saves
+        // (race/upgrades) cannot desync the sims
+        campId = Math.floor(cfg.levelId / 10);
+        levelNum = cfg.levelId % 10;
+      }
       cfg.companyId = campId;
-      try { GameApp.gm_ctx_.profile.setSelectedCompany(campId); } catch (e) { console.warn('[TakeoverNet] selectCompany failed', e); }
+      var prof = GameApp.gm_ctx_.profile;
+      try { prof.setSelectedCompany(campId); } catch (e) { console.warn('[TakeoverNet] selectCompany failed', e); }
       // align company XP with the host BEFORE createPlayer (unit stats and
       // upgrade unlocks derive from it; different browser saves would desync)
       if (cfg.companyXp != null) TK.test.alignCompanyXp(cfg.companyXp);
+      // a custom battle must not move the campaign's level pointer
+      var savedCur = null;
+      try { savedCur = prof.selectedCompany().get_curLevel(); } catch (e) { }
       GameApp.instance().CreateBattleScr(levelNum);
+      if (custom && savedCur != null) { try { prof.selectedCompany().set_curLevel(savedCur); } catch (e) { } }
     } catch (e) { console.error('[TakeoverNet] deep start failed', e); TK.active = false; }
   }, cfg.startInMs || 3000);
 };
@@ -117895,7 +117910,13 @@ BattleScrProto.initBattleBlock = function () {
   var companyId = (TK.matchConfig && TK.matchConfig.companyId != null)
     ? TK.matchConfig.companyId
     : this.m_def.profile.selectedCompany().info().id();
-  var lvlInf = data_LevelInfo.create(companyId, this.m_levelNum);
+  // custom map (levelId 100+): synthetic LevelInfo — base campaign's player
+  // combatant, the map's chosen enemy race, levelUID routed by the parser hook
+  var customDef = null;
+  if (TK.matchConfig && TK.matchConfig.levelId >= TK.CUSTOM_MAP_BASE) {
+    customDef = TK.customMaps[TK.matchConfig.levelId] || null;
+  }
+  var lvlInf = customDef ? TK.customLevelInfo(customDef) : data_LevelInfo.create(companyId, this.m_levelNum);
   batDef.levelNum = this.m_levelNum;
   batDef.levelUID = lvlInf.getLevelUID();
   var localPlayer = this.m_def.profile.selectedCompany().createPlayer(lvlInf);
@@ -118050,6 +118071,107 @@ BattleScrProto.onMissionOver = function (stat) {
   return origOnMissionOver.call(this, stat);
 };
 
+// ---- custom maps (自定义地图): synthetic node/edge graphs over existing terrain ----
+// levelId >= 100 routes here: terrain art comes from the base level's land
+// movie, the road graph from the mapDef's synthetic markers. Marker naming
+// mirrors the embedded data: nodes "l<loc>nd_<id3>", edges "ed_<a>_<b>",
+// building class names decide type and faction.
+TK.CUSTOM_MAP_BASE = 100;
+TK.customMaps = {};
+TK.__RACE = { EMPIRE: 1, WESTARIA: 2, KHAGANATE: 3, CULT: 4 };          // _hx_index
+TK.__RACE_NAME = { 1: '西利亚公国', 2: '瑞瓦迪斯帝国', 3: '卡瑞米森部落', 4: '艾斯得雷教会' };
+TK.__COLOR_SUFFIX = { 1: 'Purple', 2: 'Green', 3: 'Red', 4: 'Blue' };   // race -> marker color
+TK.__RACE_OF_COLOR = { purple: 1, green: 2, red: 3, blue: 4 };
+TK.__COLOR_OF_RACE = { 1: 'purple', 2: 'green', 3: 'red', 4: 'blue' };
+TK.__NODE_TYPE = { empty: 'EmptyNodeClass', chest: 'NodeChestClass', build: 'NodeBuildHereClass', ogre: 'NodeDefenderOgreClass',
+  camp: 'NodeCamp', castle: 'NodeCastle', tower: 'NodeMageTower', town: 'NodeTown' };
+
+TK.test.registerCustomMap = function (def) {
+  if (!def || typeof def !== 'object') throw new Error('bad mapDef');
+  def = JSON.parse(JSON.stringify(def));
+  if (def.id == null) def.id = TK.CUSTOM_MAP_BASE;
+  while (TK.customMaps[def.id] != null && TK.customMaps[def.id] !== def) def.id++;
+  def.baseLevel = Math.max(1, Math.min(30, (def.baseLevel | 0) || 19));
+  def.camp = def.camp != null ? (def.camp | 0) : Math.floor((def.baseLevel - 1) / 10);
+  def.enemyRace = def.enemyRace != null ? (def.enemyRace | 0) : TK.__RACE.KHAGANATE;
+  var playerColor = TK.__COLOR_OF_RACE[[0, TK.__RACE.WESTARIA, TK.__RACE.KHAGANATE, TK.__RACE.CULT][def.camp + 1] || TK.__RACE.WESTARIA];
+  var enemyColor = TK.__COLOR_OF_RACE[def.enemyRace] || 'red';
+  def.nodes = (def.nodes || []).map(function (n, i) {
+    // a faction without a combatant in this battle would crash the parser's
+    // owner lookup — remap anything unexpected onto the enemy side
+    var color = TK.__RACE_OF_COLOR[n.color] != null ? n.color : enemyColor;
+    if (color !== playerColor && color !== enemyColor) color = enemyColor;
+    var id = +n.id > 0 ? +n.id : (i + 1) * 10;
+    return { id: ('00' + id).slice(-3), x: +n.x || 0, y: +n.y || 0,
+      type: TK.__NODE_TYPE[n.type] != null ? n.type : 'empty', color: color, loc: (n.loc | 0) || 1 };
+  });
+  var ids = {};
+  def.nodes.forEach(function (n) { ids[n.id] = true; });
+  def.edges = (def.edges || []).filter(function (e) { return e && ids[e[0]] && ids[e[1]] && e[0] !== e[1]; });
+  TK.customMaps[def.id] = def;
+  return def.id;
+};
+
+TK.customMarkerContainer = function (def) {
+  var kids = [];
+  var mk = function (name, cls, x, y) {
+    return { get_name: function () { return name; },
+      userData: { ui_creator_class_name_: cls },
+      localToGlobal: function () { return { x: x, y: y } } };
+  };
+  def.nodes.forEach(function (n) {
+    var cls = TK.__NODE_TYPE[n.type] || TK.__NODE_TYPE.empty;
+    if (/^(NodeCamp|NodeCastle|NodeMageTower|NodeTown)$/.test(cls)) {
+      cls += (TK.__COLOR_SUFFIX[TK.__RACE_OF_COLOR[n.color]] || 'Red') + 'Class';
+    }
+    kids.push(mk('l' + ('0' + n.loc).slice(-2) + 'nd_' + n.id, cls, n.x, n.y));
+  });
+  (def.edges || []).forEach(function (e) {
+    kids.push(mk('ed_' + e[0] + '_' + e[1], 'Edge', 0, 0));
+  });
+  return {
+    get_numChildren: function () { return kids.length; },
+    getChildAt: function (i) { return kids[i]; },
+  };
+};
+
+var origFromLevelsC = Hlp.FromLevelsC;
+Hlp.FromLevelsC = function (name) {
+  var m = /^Level(\d+)(GraphMarkers)?Class$/.exec(String(name));
+  if (m) {
+    var def = TK.customMaps[+m[1]];
+    if (def) {
+      if (m[2]) return TK.customMarkerContainer(def);
+      return origFromLevelsC('Level' + def.baseLevel + 'Class');   // base terrain art
+    }
+  }
+  return origFromLevelsC(name);
+};
+
+// custom LevelInfo shim: the battle init only needs companyId/levelNum/
+// getLevelUID/getMissionCaption/createEnemyPlayers — the enemy roster is a
+// single combatant of the map's chosen race
+TK.customLevelInfo = function (def) {
+  var lvlInf = {
+    m_companyId: def.camp,
+    m_levelNum: 0,
+    companyId: function () { return this.m_companyId; },
+    levelNum: function () { return this.m_levelNum; },
+    getLevelUID: function () { return def.id; },
+    getMissionCaption: function () { return def.name || '自定义地图'; },
+  };
+  lvlInf.createEnemyPlayers = function () {
+    var race = null, i;
+    for (var k in battle_CombotantRace) {
+      var e = battle_CombotantRace[k];
+      if (e && e._hx_index === def.enemyRace) race = e;
+    }
+    if (race == null) race = battle_CombotantRace.TheKhaganate;
+    return [data_LevelInfo.prototype.createCombotantByRace.call(this, race, 0, 0)];
+  };
+  return lvlInf;
+};
+
 // ---- probe API for E2E tests ----
 TK.test.nodeOwners = function () {
   var out = [], it = TK.level.getKeyNodes().getStorageIterator();
@@ -118074,6 +118196,13 @@ TK.test.hashLog = function () {
   mine.sort(function (a, b) { return a[0] - b[0]; });
   remote.sort(function (a, b) { return a[0] - b[0]; });
   return { mine: mine, remote: remote };
+};
+// full def of a custom map (registry first, then the editor's localStorage)
+TK.test.getCustomMapDef = function (id) {
+  if (TK.customMaps[id]) return JSON.parse(JSON.stringify(TK.customMaps[id]));
+  var cm = JSON.parse(localStorage.getItem('tk-custom-maps') || '{}');
+  if (cm[id]) return JSON.parse(JSON.stringify(cm[id]));
+  return null;
 };
 
 // scenario editor: the level's key nodes with ownership mapped to scenario
@@ -118667,7 +118796,8 @@ TK.test.alignCompanyXp = function (xp) {
 };
 
 // every campaign level (3 companies x 10 missions), id encodes
-// companyId*10 + levelNum, for the lobby's level dropdown
+// companyId*10 + levelNum, plus saved custom maps at id 100+, for the
+// lobby's level dropdown
 TK.test.getLevelList = function () {
   var out = [];
   for (var cid = 0; cid < 3; cid++) {
@@ -118679,6 +118809,18 @@ TK.test.getLevelList = function () {
       out.push({ id: cid * 10 + i, name: '战役' + (cid + 1) + '·' + ((name && String(name).length) ? String(name) : ('关卡 ' + (i + 1))) });
     }
   }
+  try {
+    // saved maps (localStorage) plus anything registered in this session —
+    // the guest's registry entry arrives via the relayed mapDef before its
+    // dropdown must show the host's selection
+    var seen = {};
+    var addCm = function (d) {
+      if (d && d.name && d.id != null && !seen[d.id]) { seen[d.id] = 1; out.push({ id: d.id, name: '自定义·' + d.name }); }
+    };
+    var cm = JSON.parse(localStorage.getItem('tk-custom-maps') || '{}');
+    Object.keys(cm).sort(function (a, b) { return (+a) - (+b); }).forEach(function (k) { addCm(cm[k]); });
+    for (var mid in TK.customMaps) addCm(TK.customMaps[mid]);
+  } catch (e) { }
   return out;
 };
 
@@ -118689,11 +118831,24 @@ TK.test.getLevelList = function () {
 TK.test.getLevelSides = function (levelId) {
   var out = [{ side: 0, name: '关卡己方' }, { side: 1, name: '关卡敌方' }];
   try {
+    if (levelId >= TK.CUSTOM_MAP_BASE) {
+      var d = TK.customMaps[levelId];
+      if (d == null) {
+        var cm = JSON.parse(localStorage.getItem('tk-custom-maps') || '{}');
+        d = cm[levelId];
+      }
+      if (d) {
+        var pr = [0, TK.__RACE.WESTARIA, TK.__RACE.KHAGANATE, TK.__RACE.CULT][((d.camp | 0) + 1)] || TK.__RACE.WESTARIA;
+        out[0].name = TK.__RACE_NAME[pr] || out[0].name;
+        out[1].name = TK.__RACE_NAME[d.enemyRace] || out[1].name;
+      }
+      return out;
+    }
+    var cid = Math.floor(levelId / 10), ln = levelId % 10;
     // createEnemyPlayers() burns the global combatant-description counter —
     // snapshot and restore so a lobby query can never shift battle numbering
     var counters = base_UniqueDescription.m_allIndexCounters;
     var saved = counters ? counters.h['cmbtnt'] : undefined;
-    var cid = Math.floor(levelId / 10), ln = levelId % 10;
     var li = data_LevelInfo.create(cid, ln);
     var races = [data_CompanyInfo.create(cid).getRace(), li.createEnemyPlayers()[0].getRace()];
     if (counters) { if (saved === undefined) delete counters.h['cmbtnt']; else counters.h['cmbtnt'] = saved; }
@@ -118707,6 +118862,16 @@ TK.test.getLevelSides = function (levelId) {
 };
 
 } catch (e) { console.warn('[TakeoverNet] bridge disabled:', e); } })();
+
+
+
+
+
+
+
+
+
+
 
 
 
