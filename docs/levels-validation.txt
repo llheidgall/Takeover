@@ -2,10 +2,10 @@ level list: [{"id":0,"name":"战役1·帝国再临"},{"id":1,"name":"战役1·�
 L0 战役1·帝国再临: OK - frame 80/80 hash == (f061197d/f061197d) errs=0
 L1 战役1·复仇: OK - frame 80/80 hash == (e1f7b4a2/e1f7b4a2) errs=0
 L2 战役1·进军大陆: OK - frame 80/80 hash == (c59c931d/c59c931d) errs=0
-L3 战役1·清除叛徒: OK - frame 80/80 hash == (d508ae83/d508ae83) errs=0
-L4 战役1·西港风暴: OK - frame 80/80 hash == (8e2f710b/8e2f710b) errs=0
+L3 战役1·清除叛徒: OK - frame 80/80 hash == (b3d8c45c/b3d8c45c) errs=0
+L4 战役1·西港风暴: OK - frame 80/80 hash == (858cefec/858cefec) errs=0
 L5 战役1·帝国之域: OK - frame 80/80 hash == (af9cd48/af9cd48) errs=0
-L6 战役1·血战到底: OK - frame 80/80 hash == (e063e38d/e063e38d) errs=0
+L6 战役1·血战到底: OK - frame 80/80 hash == (f1f950cd/f1f950cd) errs=0
 L7 战役1·亡灵帝国的重生！: OK - frame 80/80 hash == (b31fa63a/b31fa63a) errs=0
 L8 战役1·追击余孽: OK - frame 80/80 hash == (70690ff6/70690ff6) errs=0
 L9 战役1·最后一战: OK - frame 80/80 hash == (f7f00002/f7f00002) errs=0
@@ -13,17 +13,17 @@ L10 战役2·还没结束！: OK - frame 80/80 hash == (794d6d8d/794d6d8d) errs=
 L11 战役2·复仇: OK - frame 80/80 hash == (1dbe5b91/1dbe5b91) errs=0
 L12 战役2·向东进发: OK - frame 80/80 hash == (b37937c3/b37937c3) errs=0
 L13 战役2·驯服亡灵: OK - frame 80/80 hash == (5fb51dbf/5fb51dbf) errs=0
-L14 战役2·分而治之: OK - frame 80/80 hash == (1b6c9c9d/1b6c9c9d) errs=0
-L15 战役2·富饶的北境: OK - frame 80/80 hash == (9fb44e64/9fb44e64) errs=0
-L16 战役2·黑暗秘密: OK - frame 80/80 hash == (7c6f2d1/7c6f2d1) errs=0
+L14 战役2·分而治之: OK - frame 80/80 hash == (8031f223/8031f223) errs=0
+L15 战役2·富饶的北境: OK - frame 80/80 hash == (3ffa210a/3ffa210a) errs=0
+L16 战役2·黑暗秘密: OK - frame 80/80 hash == (a418a088/a418a088) errs=0
 L17 战役2·复兴: OK - frame 80/80 hash == (e0171bb4/e0171bb4) errs=0
 L18 战役2·神教的湮灭: OK - frame 80/80 hash == (13372540/13372540) errs=0
 L19 战役2·角逐黑暗: OK - frame 80/80 hash == (8c972b04/8c972b04) errs=0
 L20 战役3·世界尽头: OK - frame 80/80 hash == (86185479/86185479) errs=0
 L21 战役3·帝国终焉: OK - frame 80/80 hash == (236ac768/236ac768) errs=0
 L22 战役3·敌人还是朋友？: OK - frame 80/80 hash == (83e7466e/83e7466e) errs=0
-L23 战役3·新瘟疫: OK - frame 80/80 hash == (4d2378f1/4d2378f1) errs=0
-L24 战役3·光与魔法: OK - frame 80/80 hash == (695bd23b/695bd23b) errs=0
+L23 战役3·新瘟疫: OK - frame 80/80 hash == (4615707e/4615707e) errs=0
+L24 战役3·光与魔法: OK - frame 80/80 hash == (3db35e52/3db35e52) errs=0
 L25 战役3·解药: OK - frame 80/80 hash == (4eb81488/4eb81488) errs=0
 L26 战役3·闭合循环: OK - frame 80/80 hash == (270b7bbb/270b7bbb) errs=0
 L27 战役3·驱赶亡灵: OK - frame 80/80 hash == (614f0a59/614f0a59) errs=0
@@ -32,6 +32,6 @@ L29 战役3·谁是王者: OK - frame 80/80 hash == (77279ea4/77279ea4) errs=0
 PLAYABLE LEVELS: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29]
 BROKEN LEVELS: []
 SWAP L0: OK - frame 80/80 hash == (f061197d/f061197d)
-SWAP L6: OK - frame 80/80 hash == (e063e38d/e063e38d)
-SWAP L14: OK - frame 80/80 hash == (1b6c9c9d/1b6c9c9d)
+SWAP L6: OK - frame 80/80 hash == (f1f950cd/f1f950cd)
+SWAP L14: OK - frame 80/80 hash == (8031f223/8031f223)
 SWAP L29: OK - frame 80/80 hash == (77279ea4/77279ea4)

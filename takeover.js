@@ -117930,7 +117930,12 @@ BattleScrProto.initBattleBlock = function () {
   // page hosting seat 'p1' (host) / 'p2' (guest) takes that combatant, cpu
   // seats stay AI-driven (see the updateCpuCombotantLogic patch below)
   var seats = TK.normalizeSeats(TK.matchConfig && TK.matchConfig.seats, roster.length);
-  var mySeat = (TK.matchConfig && TK.matchConfig.team === 1) ? 'p2' : 'p1';
+  // this page's human seat: p<clientIndex+1> (join order, server-normalized);
+  // team 1 without clientIndex = legacy 2-player guest
+  var ci = (TK.matchConfig && TK.matchConfig.clientIndex != null)
+    ? TK.matchConfig.clientIndex
+    : ((TK.matchConfig && TK.matchConfig.team === 1) ? 1 : 0);
+  var mySeat = 'p' + (ci + 1);
   var myIdx = seats.indexOf(mySeat);
   if (myIdx < 0) myIdx = 0;
   batDef.player = roster[myIdx];
@@ -118020,7 +118025,7 @@ TK.normalizeSeats = function (seats, rosterLen) {
   var i;
   for (i = 0; i < rosterLen; i++) {
     var s2 = seats && seats[i];
-    out.push(s2 === 'p1' || s2 === 'p2' || s2 === 'cpu' ? s2 : 'cpu');
+    out.push((typeof s2 === 'string' && (s2 === 'cpu' || /^p[1-4]$/.test(s2))) ? s2 : 'cpu');
   }
   if (rosterLen < 2) return out;
   var p1 = out.indexOf('p1'), p2 = out.indexOf('p2');
@@ -118587,8 +118592,13 @@ TK.stateHashParts = function () {
     } catch (e) { sq.push('sq?'); }
   }
   sq.sort();
+  // sample the WHOLE roster (page-invariant order, labeled entries) — with 3+
+  // players each page's player/enemy split differs and a 2-combatant sample
+  // would hash different subsets per page
   var res = [];
-  [TK.level.player(), TK.level.m_def.enemyPlayers[0]].forEach(function (c) {
+  var rsrc = (TK.levelRoster && TK.levelRoster.length) ? TK.levelRoster
+    : [TK.level.player(), TK.level.m_def.enemyPlayers[0]];
+  rsrc.forEach(function (c) {
     var race = '';
     try { race = c.getRace()._hx_index + '#'; } catch (e) { }
     res.push(race + TK.descKey(c.description) + '|' + Math.round(c.getGold()) + '/' + Math.round(c.getMana()));
@@ -118952,6 +118962,10 @@ TK.test.getLevelSides = function (levelId) {
 };
 
 } catch (e) { console.warn('[TakeoverNet] bridge disabled:', e); } })();
+
+
+
+
 
 
 

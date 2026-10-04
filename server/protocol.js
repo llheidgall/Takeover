@@ -31,7 +31,7 @@ export function validateMessage(msg) {
     }
     if (msg.seats !== undefined && msg.seats !== null) {
       if (!Array.isArray(msg.seats) || msg.seats.length < 2 || msg.seats.length > 8) throw new Error('seats must be an array of 2-8 entries');
-      if (!msg.seats.every(x => x === 'p1' || x === 'p2' || x === 'cpu')) throw new Error('seats entries must be p1/p2/cpu');
+      if (!msg.seats.every(x => /^p[1-4]$/.test(x) || x === 'cpu')) throw new Error('seats entries must be p1-p4/cpu');
     }
     if (msg.mapDef !== undefined && msg.mapDef !== null) {
       const md = msg.mapDef;
@@ -78,6 +78,31 @@ export function createRoom(id, mode, code = null) {
   };
 }
 
+// seat normalization for the CURRENT player count: p1..pK must each appear
+// exactly once (K = players in the room); every other slot is cpu. Joins
+// convert cpu slots in order; leaves/promotions demote out-of-range tokens.
+export function normalizeRoomSeats(room) {
+  let seats = Array.isArray(room.seats) && room.seats.length ? room.seats.slice() : null;
+  const K = Math.min(room.clients.size, 4);
+  if (!seats) return room.seats;
+  for (let i = 1; i <= K; i++) {
+    const tok = 'p' + i;
+    if (!seats.includes(tok)) {
+      const idx = seats.indexOf('cpu');
+      if (idx >= 0) seats[idx] = tok;
+      else if (seats.length < 8) seats.push(tok);   // grow: a slot per new player
+      else seats[seats.length - 1] = tok;
+    }
+  }
+  for (let i = K + 1; i <= 4; i++) {
+    const tok = 'p' + i;
+    let idx;
+    while ((idx = seats.indexOf(tok)) >= 0) seats[idx] = 'cpu';
+  }
+  room.seats = seats;
+  return seats;
+}
+
 export function handleMessage(room, msg, broadcast) {
   if (msg.type === 'JOIN') {
     room.clients.set(msg.clientId, { id: msg.clientId, ready: false });
@@ -89,7 +114,7 @@ export function handleMessage(room, msg, broadcast) {
     if (client && !client.ready) {
       client.ready = true;
       room.readyCount++;
-      if (room.readyCount === room.clients.size && room.clients.size === 2) {
+      if (room.readyCount === room.clients.size && room.clients.size >= 2) {
         room.started = true;
         broadcast({ type: 'GAME_START', seed: room.seed, levelId: room.levelId, hostSide: room.hostSide,
           seats: room.seats || undefined, scenario: room.scenario || undefined, mapDef: room.mapDef || undefined, companyId: room.companyId,
@@ -122,6 +147,7 @@ export function handleMessage(room, msg, broadcast) {
       room.scenario = msg.scenario === undefined ? room.scenario : msg.scenario;
       room.mapDef = msg.mapDef === undefined ? room.mapDef : msg.mapDef;
       if (msg.seats !== undefined) room.seats = msg.seats;
+      if (room.seats) normalizeRoomSeats(room);
       broadcast({ type: 'LEVEL_SET', levelId: room.levelId, hostSide: room.hostSide, seats: room.seats || undefined, scenario: room.scenario || undefined, mapDef: room.mapDef || undefined });
     }
   }

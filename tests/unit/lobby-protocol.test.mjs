@@ -131,25 +131,44 @@ test('room code flow: create, join, full error, lobby broadcast, ready -> start'
   assert.equal(lobbyB.players.length, 2);
   assert.deepEqual(lobbyB.players.map(p => p.clientId), ['c1', 'c2']);
 
+  // rooms now hold up to 4 players; c3/c4 join, a 5th is refused
   c.ws.send(JSON.stringify({ type: 'JOIN', clientId: 'c3', roomCode: 'AB2Z' }));
-  const err = await nextMsg(c, 'ERROR');
+  await nextMsg(c, 'PLAYER_JOINED');
+  const lobbyC = await latest(c, 'LOBBY');
+  assert.equal(lobbyC.players.length, 3);
+
+  const d = await dial(srv.port);
+  d.ws.send(JSON.stringify({ type: 'JOIN', clientId: 'c4', roomCode: 'AB2Z' }));
+  await nextMsg(d, 'PLAYER_JOINED');
+  const e = await dial(srv.port);
+  e.ws.send(JSON.stringify({ type: 'JOIN', clientId: 'c5', roomCode: 'AB2Z' }));
+  const err = await nextMsg(e, 'ERROR');
   assert.match(err.message, /ROOM_FULL/);
 
   a.ws.send(JSON.stringify({ type: 'LEVEL', clientId: 'c1', levelId: 2 }));
   assert.equal((await nextMsg(b, 'LEVEL_SET')).levelId, 2);
 
+  // start requires every connected player ready
+  for (const w of [a, b, c]) await w.ws; // no-op keeps ordering readable
   a.ws.send(JSON.stringify({ type: 'READY', clientId: 'c1', mode: 'pvp' }));
   b.ws.send(JSON.stringify({ type: 'READY', clientId: 'c2', mode: 'pvp' }));
-  const s1 = await nextMsg(a, 'GAME_START'), s2 = await nextMsg(b, 'GAME_START');
-  assert.equal(s1.levelId, 2);
-  assert.equal(s1.seed, s2.seed);
-  assert.equal(s1.startInMs, 3000);
+  await wait(50);
+  let early = null;
+  try { early = await latest(a, 'GAME_START'); } catch (e) { }
+  assert.equal(early || null, null, 'no start until ALL players ready');
+  c.ws.send(JSON.stringify({ type: 'READY', clientId: 'c3', mode: 'pvp' }));
+  d.ws.send(JSON.stringify({ type: 'READY', clientId: 'c4', mode: 'pvp' }));
+  const starts = await Promise.all([a, b, c, d].map(w => nextMsg(w, 'GAME_START')));
+  assert.equal(starts[0].levelId, 2);
+  assert.deepEqual(starts.map(s => s.seed), [starts[0].seed, starts[0].seed, starts[0].seed, starts[0].seed]);
+  assert.equal(starts[0].startInMs, 3000);
+  assert.deepEqual(starts[0].clients, ['c1', 'c2', 'c3', 'c4']);
 
   a.ws.send(JSON.stringify({ type: 'HASH', clientId: 'c1', frame: 40, hash: 'ff00' }));
   const h = await nextMsg(b, 'HASH');
   assert.equal(h.hash, 'ff00');
 
-  a.ws.close(); b.ws.close(); c.ws.close();
+  for (const w of [a, b, c, d, e]) w.ws.close();
   await wait(50);
   srv.close();
 });

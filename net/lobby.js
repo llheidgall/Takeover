@@ -60,7 +60,18 @@
         break;
       case 'LEVEL_SET':
         log('LEVEL_SET levelId=' + msg.levelId + ' hostSide=' + (msg.hostSide || 0) +
-          (msg.scenario != null ? ' +custom-start' : ''));
+          (msg.scenario != null ? ' +custom-start' : '') + (msg.mapDef != null ? ' +map' : ''));
+        // custom map: register the relayed def so the roster/seats and the
+        // battle init see it, and make sure the dropdown has the entry
+        if (msg.levelId >= 100 && msg.mapDef && window.TakeoverNet && window.TakeoverNet.test) {
+          try { msg.mapDef.id = msg.levelId; window.TakeoverNet.test.registerCustomMap(msg.mapDef); } catch (e) { }
+          if (ui.levelSel && ![...ui.levelSel.options].some(o => +o.value === msg.levelId)) {
+            const opt = document.createElement('option');
+            opt.value = String(msg.levelId);
+            opt.textContent = (msg.levelId + 1) + '. ' + (msg.mapDef.name ? '自定义·' + msg.mapDef.name : '自定义地图');
+            ui.levelSel.appendChild(opt);
+          }
+        }
         if (ui.levelSel) ui.levelSel.value = String(msg.levelId);
         hostSide = msg.hostSide || 0;
         if (msg.seats) seats = msg.seats;
@@ -116,8 +127,8 @@
     hidePanel();
     // team 0 plays the level's own side, team 1 its first enemy; the HOST's
     // pick (hostSide) assigns the sides, everyone else takes the remaining one
-    const hs = msg.hostSide || 0;
-    const team = (msg.clients[0] === clientId) ? hs : 1 - hs;
+    const myIndex = Math.max(0, msg.clients.indexOf(clientId));
+    const team = myIndex;   // join order; the seat claim uses clientIndex
     TK.lockstep.start(msg.seed, clientId);
     TK.lockstep.onSendTick = (frame, actions) => {
       if (!startMatch._sentTick) { startMatch._sentTick = true; log('first TICK sent frame=' + frame + ' actions=' + actions.length); }
@@ -142,8 +153,8 @@
       log('mission over -> sending MATCH_END ' + (win ? 'win' : 'lose'));
       send({ type: 'MATCH_END', clientId, result: win ? 'win' : 'lose' });
     };
-    log('activating battle levelId=' + msg.levelId + ' team=' + team + ' (hostSide=' + hs + ') companyId=' + msg.companyId + ' xp=' + msg.companyXp + ' in ' + (msg.startInMs || 3000) + 'ms');
-    TK.activate({ levelId: msg.levelId, team, seed: msg.seed, companyId: msg.companyId, companyXp: msg.companyXp, scenario: msg.scenario || null, mapDef: msg.mapDef || null, seats: msg.seats || null, startInMs: msg.startInMs || 3000 });
+    log('activating battle levelId=' + msg.levelId + ' myIndex=' + myIndex + ' seats=[' + (msg.seats || []).join(',') + '] companyId=' + msg.companyId + ' xp=' + msg.companyXp + ' in ' + (msg.startInMs || 3000) + 'ms');
+    TK.activate({ levelId: msg.levelId, team, clientIndex: myIndex, seed: msg.seed, companyId: msg.companyId, companyXp: msg.companyXp, scenario: msg.scenario || null, mapDef: msg.mapDef || null, seats: msg.seats || null, startInMs: msg.startInMs || 3000 });
     // watchdog: the reported "ready but game never starts" symptom — bark if the battle didn't come up
     setTimeout(() => {
       if (TK.lockstep.inMatch && !TK.level) {
@@ -178,10 +189,20 @@
   }
   // rebuild the level dropdown from a relayed/fetched list, keeping selection
   function renderLevels(levels) {
-    if (!ui.levelSel || !levels || !levels.length) return;
+    if (!ui.levelSel) return;
     const cur = ui.levelSel.value;
-    ui.levelSel.innerHTML = levels.map(l => `<option value="${l.id}">${l.id + 1}. ${l.name}</option>`).join('');
-    if (cur && levels.some(l => String(l.id) === cur)) ui.levelSel.value = cur;
+    // merge the relayed list with this page's own — the local list may carry
+    // custom maps the sender's save doesn't; dropping them would reset the
+    // selection mid-lobby
+    const merged = (levels || []).slice();
+    try {
+      const local = window.TakeoverNet.test.getLevelList();
+      const seen = new Set(merged.map(l => String(l.id)));
+      (local || []).forEach(l => { if (!seen.has(String(l.id))) merged.push(l); });
+    } catch (e) { }
+    if (!merged.length) return;
+    ui.levelSel.innerHTML = merged.map(l => `<option value="${l.id}">${l.id + 1}. ${l.name}</option>`).join('');
+    if (cur && merged.some(l => String(l.id) === cur)) ui.levelSel.value = cur;
   }
 
   // ---------- factions ----------
@@ -194,6 +215,8 @@
   // battle init on both pages (extra factions become engine-AI driven)
   let seats = null;   // ['p1','p2','cpu',...] or null (= default p1/p2)
 
+  let playerCount = 2;
+
   function renderSeats() {
     if (!ui.seats) return;
     const levelId = +(ui.levelSel.value || 0);
@@ -203,11 +226,17 @@
     if (!seats || seats.length !== roster.length) {
       seats = roster.map((_, i) => (i === 0 ? 'p1' : i === 1 ? 'p2' : 'cpu'));
     }
-    const opts = (v) => `<option value="p1">玩家1（房主）</option><option value="p2">玩家2（对手）</option>${roster.length > 2 ? '<option value="cpu">电脑</option>' : ''}`.replace('value="' + v + '"', 'value="' + v + '" selected');
+    const K = Math.max(2, Math.min(playerCount, 4));
+    const opts = (v) => {
+      let h = '';
+      for (let i = 1; i <= K; i++) h += `<option value="p${i}">玩家${i}${i === 1 ? '（房主）' : ''}</option>`;
+      if (roster.length > 2 || K < roster.length) h += '<option value="cpu">电脑</option>';
+      return h.replace(`value="${v}"`, `value="${v}" selected`);
+    };
     ui.seats.innerHTML = '';
     const head = document.createElement('div');
     head.className = 'tk-ed-hint';
-    head.textContent = '阵营席位：';
+    head.textContent = `阵营席位（${roster.length} 阵营 / ${playerCount} 名玩家）：`;
     ui.seats.appendChild(head);
     roster.forEach((f) => {
       const row = document.createElement('div');
@@ -243,15 +272,9 @@
 
 
   function renderSides() {
-    if (!ui.sideSel) return;
-    const levelId = +(ui.levelSel.value || 0);
-    let sides = null;
-    try { sides = window.TakeoverNet.test.getLevelSides(levelId); } catch (e) { }
-    if (!sides || sides.length !== 2) sides = [{ side: 0, name: '关卡己方' }, { side: 1, name: '关卡敌方' }];
-    ui.sideSel.innerHTML = sides.map(s => `<option value="${s.side}">${s.name}</option>`).join('');
-    ui.sideSel.value = String(isHost ? hostSide : 1 - hostSide);
-    ui.sideSel.disabled = !isHost;
-    ui.sideOpp.textContent = '对方阵营: ' + ((sides.find(s => String(s.side) !== ui.sideSel.value) || {}).name || '?');
+    // the seat editor below carries faction assignment; hostSide (which roster
+    // slot the host plays) now derives from the seats themselves
+    if (seats && seats.length) hostSide = seats.indexOf('p1') === 0 ? 0 : 1;
   }
 
   // relays the host's whole selection: level + side + custom-start scenario
@@ -286,6 +309,7 @@
       ui.players.appendChild(li);
     });
     isHost = players.length > 0 && players[0].clientId === clientId;
+    playerCount = Math.max(2, players.length);
     if (ui.levelSel) ui.levelSel.disabled = !isHost;
     renderSides();
     renderSeats();
@@ -312,7 +336,6 @@
         </div>
         <div>房间码: <span class="tk-code">----</span></div>
         <select class="tk-level">${(myLevels() || LEVELS).map(l => `<option value="${l.id}">${l.id + 1}. ${l.name}</option>`).join('')}</select>
-        <div class="tk-side-row">我的阵营: <select class="tk-side"></select> <span class="tk-side-opp"></span></div>
         <div class="tk-seats"></div>
         <ul class="tk-players"></ul>
         <button class="tk-ready-btn">准备</button>
@@ -329,8 +352,6 @@
       codeSpan: root.querySelector('.tk-code'),
       joinCode: root.querySelector('.tk-join-code'),
       levelSel: root.querySelector('.tk-level'),
-      sideSel: root.querySelector('.tk-side'),
-      sideOpp: root.querySelector('.tk-side-opp'),
       seats: root.querySelector('.tk-seats'),
       players: root.querySelector('.tk-players'),
       chatLog: root.querySelector('.tk-chat'),
@@ -369,12 +390,15 @@
     // (the editor's draft, read live so editor edits re-send automatically)
     window.__tkLobbySendLevel = sendLevelSelection;
     ui.levelSel.onchange = sendLevelSelection;
-    ui.sideSel.onchange = () => {
-      hostSide = +(ui.sideSel.value || 0);
-      sendLevelSelection();
-    };
-
     root.querySelector('.tk-ready-btn').onclick = (e) => {
+      // every player needs a faction: roster must cover the player count
+      try {
+        const roster = window.TakeoverNet.test.getLevelSeats(+ui.levelSel.value);
+        if (roster && roster.length && roster.length < playerCount) {
+          status('阵营不足：该关卡只有 ' + roster.length + ' 个阵营，当前房间 ' + playerCount + ' 名玩家');
+          return;
+        }
+      } catch (err) { }
       send({ type: 'READY', clientId, mode: 'pvp' });
       e.target.disabled = true;
       e.target.textContent = '已准备，等待对方…';

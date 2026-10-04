@@ -3,7 +3,7 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { WebSocketServer } from 'ws';
-import { validateMessage, createRoom, handleMessage } from './protocol.js';
+import { validateMessage, createRoom, handleMessage, normalizeRoomSeats } from './protocol.js';
 
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript',
@@ -72,7 +72,7 @@ export function startServer({ rootDir, port = 8080 }) {
             const code = String(msg.roomCode).toUpperCase().slice(0, 4);
             room = Array.from(rooms.values()).find(r => r.code === code);
             if (room && room.started) { log(`JOIN ${clientId} code=${code} -> ALREADY_PLAYING`); ws.send(JSON.stringify({ type: 'ERROR', message: 'ALREADY_PLAYING' })); return; }
-            if (room && room.clients.size >= 2) { log(`JOIN ${clientId} code=${code} -> ROOM_FULL`); ws.send(JSON.stringify({ type: 'ERROR', message: 'ROOM_FULL' })); return; }
+            if (room && room.clients.size >= 4) { log(`JOIN ${clientId} code=${code} -> ROOM_FULL`); ws.send(JSON.stringify({ type: 'ERROR', message: 'ROOM_FULL' })); return; }
             if (!room) {
               roomId = `room-${roomCounter++}`;
               room = createRoom(roomId, 'pvp', code);
@@ -82,7 +82,7 @@ export function startServer({ rootDir, port = 8080 }) {
               roomId = room.id;
             }
           } else {
-            room = Array.from(rooms.values()).find(r => !r.started && r.clients.size < 2);
+            room = Array.from(rooms.values()).find(r => !r.started && r.clients.size < 4);
             if (!room) {
               roomId = `room-${roomCounter++}`;
               room = createRoom(roomId, 'pvp');
@@ -96,6 +96,7 @@ export function startServer({ rootDir, port = 8080 }) {
           if (msg.companyId != null && room.companyId == null) room.companyId = msg.companyId;   // creator's company wins
           if (msg.companyXp != null && room.companyXp == null) room.companyXp = msg.companyXp;
           if (Array.isArray(msg.levels) && msg.levels.length && room.levels == null) room.levels = msg.levels.slice(0, 30);
+          if (room.seats) normalizeRoomSeats(room);   // the newcomer takes the next p-slot
           ws.roomBroadcast = (payload) => {
             if (payload.type !== 'TICK_BATCH' && payload.type !== 'HASH') {
               log(`room ${roomId} -> ${payload.type}`,
@@ -133,6 +134,7 @@ export function startServer({ rootDir, port = 8080 }) {
         const room = rooms.get(roomId);
         room.clients.delete(clientId);
         room.readyCount = Math.max(0, room.readyCount - 1);
+        if (room.seats) normalizeRoomSeats(room);
         if (room.clients.size === 0) { rooms.delete(roomId); log(`room ${roomId} removed (empty)`); }
         else ws.roomBroadcast && ws.roomBroadcast({ type: 'PLAYER_LEFT', clientId });
       }
