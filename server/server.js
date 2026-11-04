@@ -3,6 +3,7 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { WebSocketServer } from 'ws';
+import { createLogger } from './logfile.js';
 import { validateMessage, createRoom, handleMessage, normalizeRoomSeats, resetRoom, startIfAllReady } from './protocol.js';
 
 const MIME = {
@@ -35,7 +36,13 @@ export function startServer({ rootDir, port = 8080, pingIntervalMs = 20000 }) {
   let roomCounter = 0;
 
   const ts = () => new Date().toLocaleTimeString('zh-CN', { hour12: false });
-  const log = (...a) => console.log(`[${ts()}]`, ...a);
+  // 控制台照旧，同时落盘到 logs/server-<时间戳>.log，试玩后可用
+  // tools/analyze-session-log.mjs 直接读问题（desync / 卡房 / 停摆）
+  const fileLog = createLogger({ dir: path.join(rootAbs, 'logs') });
+  const log = (...a) => {
+    console.log(`[${ts()}]`, ...a);
+    fileLog.log(...a);
+  };
 
   // single fan-out path for a room: every message to the room goes through
   // here, so a leave/join mid-lobby can never leave one page with a stale roster
@@ -127,6 +134,24 @@ export function startServer({ rootDir, port = 8080, pingIntervalMs = 20000 }) {
           return;
         }
 
+        // 服务端顺手比哈希：两端（或 N 端）对同一帧给出不同摘要，就是真正的
+        // 状态分叉。把首个分叉帧和各方摘要写进日志，试玩后不必靠猜。
+        if (msg.type === 'HASH' && room.started) {
+          if (!room.seenHashes) room.seenHashes = new Map();
+          if (!room.seenHashes.has(msg.frame)) room.seenHashes.set(msg.frame, new Map());
+          const frameHashes = room.seenHashes.get(msg.frame);
+          frameHashes.set(msg.clientId, msg.hash);
+          if (new Set(frameHashes.values()).size > 1 && !room.desyncLogged) {
+            room.desyncLogged = true;
+            log(`HASH MISMATCH room ${roomId} frame ${msg.frame}: ` +
+              Array.from(frameHashes, ([cid, h]) => `${cid}=${h}`).join(' '));
+          }
+          if (room.seenHashes.size > 64) {
+            const oldest = Math.min(...room.seenHashes.keys());
+            room.seenHashes.delete(oldest);
+          }
+        }
+
         if (msg.type === 'READY') log(`room ${roomId} READY ${msg.clientId} (${room.clients.size} players, ${room.readyCount + 1} ready)`);
         handleMessage(room, msg, ws.roomBroadcast, () => broadcastLobby(room));
         if (msg.type === 'READY') broadcastLobby(room);
@@ -181,6 +206,7 @@ export function startServer({ rootDir, port = 8080, pingIntervalMs = 20000 }) {
     httpServer, wss, port: httpServer.address().port,
     close: () => {
       clearInterval(keepalive);
+      fileLog.close();
       wss.clients.forEach(c => c.terminate());
       wss.close();
       httpServer.closeAllConnections && httpServer.closeAllConnections();

@@ -101,6 +101,8 @@ export function resetRoom(room) {
   room.readyCount = 0;
   room.clients.forEach(c => { c.ready = false; });
   if (room.tickBuffer) room.tickBuffer.clear();
+  if (room.seenHashes) room.seenHashes.clear();
+  room.desyncLogged = false;
   room.seed = Math.floor(Math.random() * 1e9);
   return room;
 }
