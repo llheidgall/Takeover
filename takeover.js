@@ -14164,17 +14164,14 @@ WindowController.prototype = $extend(iriysoft_core_templates_BaseObject.prototyp
 		var winInfo = new hud_CurWindowInfo(_node);
 		if(this.ref_level.checkPlayerControll(_cmbtn.description) == false) {
 			var raceName = battle_CombotantData.getCombotantName(_cmbtn.getRace());
-			if (raceName == "Rivadis Empire") {
-				return null; // or return winInfo with no window
-			}
 			var raceNameInChinese;
 			// switch to Chinese
 			switch (raceName) {
 				case "Rivadis Empire":
-					raceNameInChinese = "西利亚公国";
+					raceNameInChinese = "瑞瓦迪斯帝国";
 					break;
 				case "Duchy of Westaria":
-					raceNameInChinese = "瑞瓦迪斯帝国";
+					raceNameInChinese = "西利亚公国";
 					break;
 				case "Crimson Horde":
 					raceNameInChinese = "卡瑞米森部落";
@@ -14222,10 +14219,10 @@ WindowController.prototype = $extend(iriysoft_core_templates_BaseObject.prototyp
 			// switch to Chinese
 			switch (raceName) {
 				case "Rivadis Empire":
-					raceNameInChinese = "西利亚公国";
+					raceNameInChinese = "瑞瓦迪斯帝国";
 					break;
 				case "Duchy of Westaria":
-					raceNameInChinese = "瑞瓦迪斯帝国";
+					raceNameInChinese = "西利亚公国";
 					break;
 				case "Crimson Horde":
 					raceNameInChinese = "卡瑞米森部落";
@@ -22538,7 +22535,7 @@ var data_CompanyInfo = function() {
 $hxClasses["data.CompanyInfo"] = data_CompanyInfo;
 data_CompanyInfo.__name__ = "data.CompanyInfo";
 data_CompanyInfo.create = function(_id) {
-	if(_id < 0 || _id >= 3) {
+	if(_id < 0 || _id >= 4) {
 		return null;
 	}
 	var cmp = new data_CompanyInfo();
@@ -22570,6 +22567,8 @@ data_CompanyInfo.prototype = {
 			return "KHAGANATE description";
 		case 2:
 			return "CULT description";
+		case 3:
+			return "EMPIRE description";
 		}
 		return "Error descrition";
 	}
@@ -22581,6 +22580,8 @@ data_CompanyInfo.prototype = {
 			return battle_CombotantRace.TheKhaganate;
 		case 2:
 			return battle_CombotantRace.TheCult;
+		case 3:
+			return battle_CombotantRace.TheEmpire;
 		}
 		return battle_CombotantRace.Westaria;
 	}
@@ -22594,7 +22595,7 @@ var data_LevelInfo = function() {
 $hxClasses["data.LevelInfo"] = data_LevelInfo;
 data_LevelInfo.__name__ = "data.LevelInfo";
 data_LevelInfo.create = function(_companyId,_levelNum) {
-	if(_companyId < 0 || _companyId >= 3) {
+	if(_companyId < 0 || _companyId >= 4) {
 		return null;
 	}
 	var lvlInf = new data_LevelInfo();
@@ -22617,7 +22618,88 @@ data_LevelInfo.prototype = {
 	}
 	,getMissionCaption: function() {
 		switch(this.m_companyId) {
+
 		case 0:
+			switch(this.m_levelNum) {
+				case 0:
+					return "兵临城下"; // Enemy At The Gate
+			
+				case 1:
+					return "浩劫降临"; // Havoc
+				
+				case 2:
+					return "雷霆一击"; // A Swift Thrust
+				
+				case 3:
+					return "新的对手"; // A New Rival
+				
+				case 4:
+					return "西港风暴"; // Storm Of Westport
+				
+				case 5:
+					return "故土"; // It's Our Land
+				
+				case 6:
+					return "乱战"; // Chaos of Battle
+				
+				case 7:
+					return "帝国万岁！"; // Hail the Empire!	
+			}		
+			break;
+
+		case 1:
+			switch(this.m_levelNum) {
+				case 0:
+					return "还没结束！";
+				case 1:
+					return "复仇";
+				case 2:
+					return "向东进发";
+				case 3:
+					return "驯服亡灵";
+				case 4:
+					return "分而治之";
+				case 5:
+					return "富饶的北境";
+				case 6:
+					return "黑暗秘密";
+				case 7:
+					return "复兴";
+				case 8:
+					return "神教的湮灭";	
+				case 9:
+					return "角逐黑暗"
+				
+			}
+			break;
+
+		case 2:
+			switch(this.m_levelNum) {
+				case 0:
+					return "世界尽头";
+				case 1:
+					return "帝国终焉";
+				case 2:
+					return "敌人还是朋友？";
+				case 3:
+					return "新瘟疫";
+				case 4:
+					return "光与魔法";
+				case 5:
+					return "解药";
+				case 6:
+					return "闭合循环";
+				case 7:
+					return "驱赶亡灵";
+				case 8:
+					return "追捕部落";	
+				case 9:
+					return "谁是王者"
+						
+			}
+			break;
+
+		case 3:
 			switch(this.m_levelNum) {
 				case 0:
 					return "帝国再临"; // Enemy At The Gate
@@ -22648,92 +22730,34 @@ data_LevelInfo.prototype = {
 					return "最后一战"
 			}		
 			break;
-		case 1:
-			switch(this.m_levelNum) {
-				case 0:
-					return "还没结束！";
-				case 1:
-					return "复仇";
-				case 2:
-					return "向东进发";
-				case 3:
-					return "驯服亡灵";
-				case 4:
-					return "分而治之";
-				case 5:
-					return "富饶的北境";
-				case 6:
-					return "黑暗秘密";
-				case 7:
-					return "复兴";
-				case 8:
-					return "神教的湮灭";	
-				case 9:
-					return "角逐黑暗"
-				
-			}
-			break;
-		case 2:
-			switch(this.m_levelNum) {
-				case 0:
-					return "世界尽头";
-				case 1:
-					return "帝国终焉";
-				case 2:
-					return "敌人还是朋友？";
-				case 3:
-					return "新瘟疫";
-				case 4:
-					return "光与魔法";
-				case 5:
-					return "解药";
-				case 6:
-					return "闭合循环";
-				case 7:
-					return "驱赶亡灵";
-				case 8:
-					return "追捕部落";	
-				case 9:
-					return "谁是王者"
-						
-			}
-			break;
+
 		}
 		return "> CAPTION <";
 	}
 	,getMissionText: function() {
 		switch(this.m_companyId) {
+
 		case 0:
 			switch(this.m_levelNum) {
 				case 0:
-					return "   亡灵帝国再次起兵北方荒原，势要夺回所有曾经属于自己的领土，可敌人就在门前， 帝国必须摧毁他们";
-				
+					return "   西利亚公国坐落于西部群岛，向来远离大陆的纷争。可如今，战火已经烧到了家门口。";
 				case 1:
-					return "   深红部族曾在古代被帝国镇压，但他们从未真正屈服。如今他们掀起混乱，是时候收拾他们了。";
-				
+					return "   猩红部族在远古被帝国征服，却从未真正屈服。浩劫笼罩着瑞瓦迪斯，而这些蛮族正试图夺取我们的土地。";
 				case 2:
-					return "   我们奉亡灵之主之名对逆贼发动讨伐。西港城防御坚固，难以正面攻破，但我们可用少量部队抢占桥头堡，为帝国进军大陆铺路。";
-				
+					return "   我们以主之名向污秽开战。西港城防坚固，正面强攻难以得手；但我们可用小股部队抢占桥头堡，为进军大陆铺路。";
 				case 3:
-					return "   必须切断西港与首都之间的联系。但侦察兵报告，来自北方的叛军出现在此，并使用禁忌魔法。他们必须被一并清除！";
-				
+					return "   必须切断西港与首都之间的联系。但侦察兵报告，北方叛军已出现在那里，并在修习禁忌魔法。我们的职责是把他们连同死灵法师一并铲除！";
 				case 4:
-					return "   亡灵帝国军在大陆上已被迫分兵两线迎敌，如今又必须面对部族的侵袭！唯一的出路就是攻下西港，确保增援能够顺利抵达前线。";
-				
+					return "   我们在大陆上的军队如今被迫两线作战，还要应付部族的侵袭！唯一的出路是攻下西港，确保援军能顺利抵达前线。";
 				case 5:
-					return "   深红部族仍在西岸威胁帝国。此地承载着亡灵之主赐予我们的权柄——我们必须将他们彻底驱逐！";
-				
+					return "   部族仍在西岸威胁我们。就让我们把主赐予我们的土地上，把他们彻底清理干净！";
 				case 6:
-					return "   在袭击首都前，我们必须完成左翼包抄。在这片冰雪之地，深红部落正与北方教团交战。是时候一举歼灭这两个异端势力了！";
-				
+					return "   进攻首都之前，我们必须完成左翼包抄。死灵法师正盘踞在这片雪原，与北方教团厮杀。一击之内，把这两股异端一起歼灭！";
 				case 7:
-					return "   瑞瓦迪斯帝国必须夺回曾经被占领的首都并再次崛起。向新帝国致敬，向新皇帝致敬！为了亡灵之主！";	
-				case 8:
-					return "   帝国的军队必须抓捕剩余的部落残军并将他们转化为亡灵大军，以备与北境神教的决战";
-				case 9:
-					return "   与神教决一死战的时刻已经来临，让亡灵的黑暗魔法再度统治这个世界！";
-				}			
+					return "   瑞瓦迪斯帝国必须铲除死灵法师，重获新生。新帝国万岁，新皇帝万岁！为了主！";
+			}
 			break;
+
 		case 1:
 			switch(this.m_levelNum) {
 				case 0:
@@ -22765,6 +22789,7 @@ data_LevelInfo.prototype = {
 					return "   帝国的不死军团将与我们决战。亡灵帝国妄图挑战我们，是时候让他们认清，黑暗魔法的顶点究竟是谁";
 			}
 			break;
+
 		case 2:
 			switch(this.m_levelNum) {
 				case 0:
@@ -22796,6 +22821,39 @@ data_LevelInfo.prototype = {
 					return "   西利亚的军队已整装待发，与我们决战在即——天下共主，究竟花落谁家";
 				}
 			break;
+
+		case 3:
+			switch(this.m_levelNum) {
+				case 0:
+					return "   亡灵帝国再次起兵北方荒原，势要夺回所有曾经属于自己的领土，可敌人就在门前， 帝国必须摧毁他们";
+				
+				case 1:
+					return "   深红部族曾在古代被帝国镇压，但他们从未真正屈服。如今他们掀起混乱，是时候收拾他们了。";
+				
+				case 2:
+					return "   我们奉亡灵之主之名对逆贼发动讨伐。西港城防御坚固，难以正面攻破，但我们可用少量部队抢占桥头堡，为帝国进军大陆铺路。";
+				
+				case 3:
+					return "   必须切断西港与首都之间的联系。但侦察兵报告，来自北方的叛军出现在此，并使用禁忌魔法。他们必须被一并清除！";
+				
+				case 4:
+					return "   亡灵帝国军在大陆上已被迫分兵两线迎敌，如今又必须面对部族的侵袭！唯一的出路就是攻下西港，确保增援能够顺利抵达前线。";
+				
+				case 5:
+					return "   深红部族仍在西岸威胁帝国。此地承载着亡灵之主赐予我们的权柄——我们必须将他们彻底驱逐！";
+				
+				case 6:
+					return "   在袭击首都前，我们必须完成左翼包抄。在这片冰雪之地，深红部落正与北方教团交战。是时候一举歼灭这两个异端势力了！";
+				
+				case 7:
+					return "   瑞瓦迪斯帝国必须夺回曾经被占领的首都并再次崛起。向新帝国致敬，向新皇帝致敬！为了亡灵之主！";	
+				case 8:
+					return "   帝国的军队必须抓捕剩余的部落残军并将他们转化为亡灵大军，以备与北境神教的决战";
+				case 9:
+					return "   与神教决一死战的时刻已经来临，让亡灵的黑暗魔法再度统治这个世界！";
+				}			
+			break;
+
 		}
 		return "Level Text " + this.m_levelNum;
 	}
@@ -23244,6 +23302,138 @@ data_LevelInfo.prototype = {
 				break;
 			}
 			break;
+		case 3:
+			switch(this.m_levelNum) {
+			case 0:
+				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.Westaria,0,0));
+				break;
+			case 1:
+				bonusHorde1.setBonus(17,2);
+				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.TheKhaganate,0,0));
+				break;
+			case 2:
+				bonusWestaria1.setBonus(41,1);
+				bonusWestaria1.setBonus(43,1);
+				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.Westaria,0,0,bonusWestaria1));
+				break;
+			case 3:
+				bonusHorde1.setBonus(17,2);
+				bonusHorde1.setBonus(20,2);
+				bonusHorde1.setBonus(1,1);
+				bonusHorde1.setBonus(0,1);
+				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.TheKhaganate,0,0,bonusHorde1));
+				bonusIcedale1.setBonus(29,1);
+				bonusIcedale1.setBonus(0,1);
+				bonusIcedale1.setBonus(2,1);
+				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.TheCult,0,0,bonusIcedale1));
+				bonusWestaria1.setBonus(41,1);
+				bonusWestaria1.setBonus(43,1);
+				bonusWestaria1.setBonus(0,1);
+				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.Westaria,0,0,bonusWestaria1));
+				break;
+			case 4:
+				bonusIcedale1.setBonus(29,1);
+				bonusIcedale1.setBonus(0,1);
+				bonusIcedale1.setBonus(2,1);
+				bonusIcedale1.setBonus(1,1);
+				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.TheCult,100,0,bonusIcedale1));
+				bonusHorde1.setBonus(17,1);
+				bonusHorde1.setBonus(1,1);
+				bonusHorde1.setBonus(20,1);
+				bonusHorde1.setBonus(0,1);
+				bonusHorde1.setBonus(2,1);
+				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.TheKhaganate,100,0,bonusHorde1));
+				break;
+			case 5:
+				bonusHorde1.setBonus(17,1);
+				bonusHorde1.setBonus(1,1);
+				bonusHorde1.setBonus(20,1);
+				bonusHorde1.setBonus(0,1);
+				bonusHorde1.setBonus(2,1);
+				bonusHorde1.setBonus(21,1);
+				bonusHorde1.setBonus(19,1);
+				bonusHorde1.setBonus(22,1);
+				bonusHorde1.setBonus(23,2);
+				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.TheKhaganate,100,0,bonusHorde1));
+				break;
+			case 6:
+				bonusHorde1.setBonus(17,1);
+				bonusHorde1.setBonus(1,2);
+				bonusHorde1.setBonus(20,1);
+				bonusHorde1.setBonus(0,1);
+				bonusHorde1.setBonus(2,1);
+				bonusHorde1.setBonus(21,1);
+				bonusHorde1.setBonus(19,1);
+				bonusHorde1.setBonus(22,1);
+				bonusHorde1.setBonus(23,2);
+				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.TheKhaganate,100,0,bonusHorde1));
+				bonusIcedale1.setBonus(29,1);
+				bonusIcedale1.setBonus(0,1);
+				bonusIcedale1.setBonus(2,2);
+				bonusIcedale1.setBonus(34,1);
+				bonusIcedale1.setBonus(4,1);
+				bonusIcedale1.setBonus(1,1);
+				bonusIcedale1.setBonus(32,1);
+				bonusIcedale1.setBonus(35,1);
+				bonusIcedale1.setBonus(36,1);
+				bonusIcedale1.setBonus(39,5);
+				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.TheCult,200,0,bonusIcedale1));
+				bonusWestaria1.setBonus(41,1);
+				bonusWestaria1.setBonus(43,1);
+				bonusWestaria1.setBonus(0,2);
+				bonusWestaria1.setBonus(2,1);
+				bonusWestaria1.setBonus(4,1);
+				bonusWestaria1.setBonus(1,1);
+				bonusWestaria1.setBonus(7,50);
+				bonusWestaria1.setBonus(13,20);
+				bonusWestaria1.setBonus(16,20);
+				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.Westaria,70,0,bonusWestaria1));
+				break;
+			case 7:
+				bonusWestaria1.setBonus(43,1);
+				bonusWestaria1.setBonus(41,1);
+				bonusWestaria1.setBonus(0,2);
+				bonusWestaria1.setBonus(1,1);
+				bonusWestaria1.setBonus(2,1);
+				bonusWestaria1.setBonus(4,1);
+				bonusWestaria1.setBonus(7,100);
+				bonusWestaria1.setBonus(13,20);
+				bonusWestaria1.setBonus(16,20);
+				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.Westaria,100,5000,bonusWestaria1));
+				break;
+			case 8:
+				bonusHorde1.setBonus(17,1);
+				bonusHorde1.setBonus(1,2);
+				bonusHorde1.setBonus(20,1);
+				bonusHorde1.setBonus(0,1);
+				bonusHorde1.setBonus(2,1);
+				bonusHorde1.setBonus(21,1);
+				bonusHorde1.setBonus(19,1);
+				bonusHorde1.setBonus(22,1);
+				bonusHorde1.setBonus(23,2);
+				bonusHorde1.setBonus(25,1);
+				bonusHorde1.setBonus(18,1);
+				bonusHorde1.setBonus(24,1);
+				bonusHorde1.setBonus(27,1);
+				bonusHorde1.setBonus(28,1);
+				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.TheKhaganate,100,500,bonusHorde1));
+				break;
+			case 9:
+				bonusIcedale1.setBonus(29,1);
+				bonusIcedale1.setBonus(0,1);
+				bonusIcedale1.setBonus(2,2);
+				bonusIcedale1.setBonus(34,1);
+				bonusIcedale1.setBonus(4,1);
+				bonusIcedale1.setBonus(1,1);
+				bonusIcedale1.setBonus(32,1);
+				bonusIcedale1.setBonus(35,1);
+				bonusIcedale1.setBonus(36,1);
+				bonusIcedale1.setBonus(39,5);
+				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.TheCult,300,500,bonusIcedale1));
+				break;
+			}
+			break;
+
 		}
 		return enemyPlayers;
 	}
@@ -41867,7 +42057,8 @@ level_LevelParser.prototype = {
 	}
 	,ref_resManager: null
 	,init: function(_def) {
-		var _levelNum = _def.levelUID;
+		// 第 4 阵营（瑞瓦迪斯帝国）的关卡逻辑 ID 为 31-40，复用公国 1-10 的地图美术与节点
+		var _levelNum = _def.levelUID >= 31 && _def.levelUID <= 40 ? _def.levelUID - 30 : _def.levelUID;
 		this.ref_resManager = _def.resManager;
 		this.m_locationData = [];
 		this.m_nodes = new haxe_ds_StringMap();
@@ -61234,6 +61425,9 @@ metagame_Edict.prototype = {
 	,__class__: metagame_Edict
 };
 var metagame_RaceEdicts = function(_race,_edicts) {
+	if(_race === battle_CombotantRace.TheEmpire && (_edicts == null || _edicts.length === 0)) {
+		_edicts = [[metagame_Edict.E_THE_LORDS_CHURCH,metagame_Edict.E_DUCAL_SOVEREIGNITY],[metagame_Edict.E_CALL_OF_THE_GRAVE,metagame_Edict.E_TOWN_GUILDS],[metagame_Edict.E_THE_ZEALOTS_ORDER,metagame_Edict.E_MECHANICS_RESEARCH],[metagame_Edict.E_HEROIC_EPOS,metagame_Edict.E_REGULAR_TOURNAMENTS],[metagame_Edict.E_LEGION]];
+	}
 	this.race = _race;
 	this.m_edicts = _edicts;
 };
@@ -111199,7 +111393,7 @@ progress_Badges.prototype = {
 		var tempMetricCond = new achievements_MetricCondition(tempMetric,achievements_ComparisionOperator.GREATER_OR_EQUAL,10);
 		var tempUnlockCond = new achievements_UnlockCondition(tempMetricCond);
 		var this1 = this.m_badges;
-		var v = new progress_Badge("亡灵的复仇",1,tempUnlockCond,"完成瑞瓦迪斯帝国战役");
+		var v = new progress_Badge("公国的荣光",1,tempUnlockCond,"完成西利亚公国战役");
 		var _this = this1;
 		if(__map_reserved["BADGE_WESTARIA_CAMPAIGN_COMPLETE"] != null) {
 			_this.setReserved("BADGE_WESTARIA_CAMPAIGN_COMPLETE",v);
@@ -111235,7 +111429,7 @@ progress_Badges.prototype = {
 		tempMetricCond = new achievements_MetricCondition(tempMetric,achievements_ComparisionOperator.GREATER_OR_EQUAL,10);
 		tempUnlockCond = new achievements_UnlockCondition(tempMetricCond);
 		var this4 = this.m_badges;
-		var v3 = new progress_Badge("亡灵之皇", 4, tempUnlockCond, "以完美评价完成全部不死帝国任务");
+		var v3 = new progress_Badge("帝国加冕", 4, tempUnlockCond, "以完美评价完成全部西利亚公国任务");
 		var _this3 = this4;
 		if(__map_reserved["BADGE_WESTARIA_ALL_PERFECT"] != null) {
 			_this3.setReserved("BADGE_WESTARIA_ALL_PERFECT",v3);
@@ -111662,7 +111856,7 @@ progress_CompanyProgress.prototype = $extend(base_BObject.prototype,{
 		this.m_victoryOn = true;
 	}
 	,isLastLevelComplete: function() {
-		return this.m_levels[9].completeStatus != 0;
+		return this.m_levels[this.campaignLevelCount() - 1].completeStatus != 0;
 	}
 	,m_curLevel: null
 	,curLevel: function() {
@@ -111682,6 +111876,9 @@ progress_CompanyProgress.prototype = $extend(base_BObject.prototype,{
 			break;
 		case 2:
 			txt = "i";
+			break;
+		case 3:
+			txt = "e";
 			break;
 		}
 		return txt + (this.m_curLevel + 1);
@@ -111834,27 +112031,36 @@ progress_CompanyProgress.prototype = $extend(base_BObject.prototype,{
 	,levels: function() {
 		return this.m_levels;
 	}
-	,getTotalLevelCount: function() {
+	,campaignLevelCount: function() {
+		if(this.m_levels == null) {
+			return 0;
+		}
+		// 公国的战役素材只有 8 关（原版内容），其余阵营各 10 关
+		if(this.m_info != null && this.m_info.id() == 0) {
+			return 8;
+		}
 		return this.m_levels.length;
+	}
+	,getTotalLevelCount: function() {
+		return this.campaignLevelCount();
 	}
 	,getAvailableLevelCount: function() {
 		var _g = 0;
-		var _g1 = this.m_levels.length;
-		console.log(this.m_levels.length)
+		var _g1 = this.campaignLevelCount();
 		while(_g < _g1) {
 			var i = _g++;
-			if(i >= 10) {
+			if(i >= this.campaignLevelCount()) {
 				break;
 			}
 			if(this.m_levels[i].completeStatus == 0) {
 				return i + 1;
 			}
 		}
-		return Math.min(this.m_levels.length,10) | 0;
+		return Math.min(this.campaignLevelCount(),10) | 0;
 	}
 	,getCompletedCount: function() {
 		var _g = 0;
-		var _g1 = this.m_levels.length;
+		var _g1 = this.campaignLevelCount();
 		while(_g < _g1) {
 			var i = _g++;
 			if(this.m_levels[i].completeStatus == 0) {
@@ -111866,7 +112072,7 @@ progress_CompanyProgress.prototype = $extend(base_BObject.prototype,{
 	,getGoldCompletedCount: function() {
 		var counter = 0;
 		var _g = 0;
-		var _g1 = this.m_levels.length;
+		var _g1 = this.campaignLevelCount();
 		while(_g < _g1) {
 			var i = _g++;
 			if(this.m_levels[i].completeStatus == 3) {
@@ -112087,9 +112293,11 @@ progress_Profile.prototype = {
 		this.m_allCompany.push(null);
 		this.m_allCompany.push(null);
 		this.m_allCompany.push(null);
+		this.m_allCompany.push(null);
 		this.addCompany(0);
 		this.addCompany(1);
 		this.addCompany(2);
+		this.addCompany(3);
 		this.ref_selectedCompany = this.m_allCompany[0];
 	}
 	,addCompany: function(_id) {
@@ -112121,21 +112329,40 @@ progress_Profile.prototype = {
 	}
 	,deserialaizeCompanyBlock: function(_data) {
 		var _g = 0;
-		var _g1 = this.m_allCompany.length;
-		while(_g < _g1) {
+		// 旧存档是「3 个阵营 + 徽章」的顺序，先按原顺序读，保证兼容
+		while(_g < 3) {
 			var i = _g++;
 			this.m_allCompany[i].deserialaize(_data);
 		}
 		this.m_badges.deserialiaze(_data);
+		// 第 4 个阵营（瑞瓦迪斯帝国）：仅新存档有，旧存档读不到就重置为初始态
+		var _g2 = 3;
+		var _g3 = this.m_allCompany.length;
+		while(_g2 < _g3) {
+			var i2 = _g2++;
+			try {
+				this.m_allCompany[i2].deserialaize(_data);
+				if(this.m_allCompany[i2].xp() == null || this.m_allCompany[i2].curLevel() == null) {
+					this.m_allCompany[i2].reset();
+				}
+			} catch(e) {
+				this.m_allCompany[i2].reset();
+			}
+		}
 	}
 	,serializeCompanyBlock: function(_data) {
 		var _g = 0;
-		var _g1 = this.m_allCompany.length;
-		while(_g < _g1) {
+		while(_g < 3) {
 			var i = _g++;
 			this.m_allCompany[i].serialize(_data);
 		}
 		this.m_badges.serialize(_data);
+		var _g2 = 3;
+		var _g3 = this.m_allCompany.length;
+		while(_g2 < _g3) {
+			var i2 = _g2++;
+			this.m_allCompany[i2].serialize(_data);
+		}
 	}
 	,registryLevelFinished: function(_lvlPrgrs,_lvInf) {
 		var levelNum = _lvInf.levelNum();
@@ -112876,6 +113103,10 @@ ui_EdictsScr.prototype = $extend(GameScreen.prototype,{
 		case 2:
 			this.spells_cont = blue_spells;
 			break;
+		case 3:
+			// 第 4 阵营没有独立版面，复用蓝版（内容按种族数据填充）
+			this.spells_cont = blue_spells;
+			break;
 		}
 		this.spells_cont.set_visible(true);
 		var race = this.gm_ctx_.profile.selectedCompany().info().getRace();
@@ -113020,6 +113251,10 @@ ui_EdictsScr.prototype = $extend(GameScreen.prototype,{
 		case 2:
 			order = ui_EdictsScr.blue_order_;
 			break;
+		case 3:
+			// 第 4 阵营复用蓝版布局
+			order = ui_EdictsScr.blue_order_;
+			break;
 		}
 		var for_change = [];
 		var _g1 = 0;
@@ -113055,7 +113290,9 @@ ui_EdictsScr.prototype = $extend(GameScreen.prototype,{
 				if(!Global.get_touch()) {
 					btn.set_confirm_path(null);
 				}
-				iriysoft_helper_Fwh.ButtonChildGotoAndStop(btn,["icon_"],j + 1 + company.info().id() * 9);
+				// 图标集只做了 3 套（每套 9 帧）；第 4 阵营复用第 1 套，避免越界取空帧
+				var icon_frame = j + 1 + (company.info().id() > 2 ? 0 : company.info().id() * 9);
+				iriysoft_helper_Fwh.ButtonChildGotoAndStop(btn,["icon_"],icon_frame);
 				this.edicts_.push(edict);
 				++j;
 			}
@@ -113512,6 +113749,14 @@ ui_MapScr.prototype = $extend(GameScreen.prototype,{
 		case 2:
 			this.InitBlueButtons();
 			break;
+		case 3:
+			this.InitGreenButtons();
+			// 帝国复用公国的地图，但战役标题要换成自己的
+			try {
+				iriysoft_helper_Fwh.GetChildT(this.main_l_,["map_scenario_green_","txtCampaignName"]).set_text("瑞瓦迪斯战役");
+			} catch(e) {
+			}
+			break;
 		}
 		this.InitTerrirtories();
 		iriysoft_helper_Fwh.ButtonInitByName(this.scr_,"button_edicts_",$bind(this,this.OnEdicts),this.gm_ctx_.gui_snd,"条令");
@@ -113633,6 +113878,10 @@ ui_MapScr.prototype = $extend(GameScreen.prototype,{
 		case 2:
 			territory = this.blue_territory_colors_;
 			break;
+		case 3:
+			// 帝国沿用公国的地图与领土数据
+			territory = this.green_territory_colors_;
+			break;
 		}
 		var add = this.gm_ctx_.profile.selectedCompany().isLastLevelComplete() ? 0 : 1;
 		var territories = territory[this.gm_ctx_.profile.selectedCompany().getAvailableLevelCount() - add];
@@ -113670,11 +113919,19 @@ ui_MapScr.prototype = $extend(GameScreen.prototype,{
 		case 2:
 			scenario_s = "map_scenario_blue_";
 			break;
+		case 3:
+			// 帝国的 10 关复用公国的地图美术，所以地图界面直接用绿色场景
+			scenario_s = "map_scenario_green_";
+			break;
 		}
 		var sel_comp = this.gm_ctx_.profile.selectedCompany();
 		var btn = iriysoft_helper_Fwh.GetChildB(this.main_l_,[scenario_s,"button_level" + level + "_"]);
 		if(btn == null) {
 			return false;
+		}
+		if(level >= sel_comp.campaignLevelCount()) {
+			btn.set_visible(false);
+			return true;
 		}
 		btn.userData._level_num = level;
 		iriysoft_helper_Fwh.ButtonSetTextByName(btn,"txt",Std.string(level + 1));
@@ -114106,6 +114363,7 @@ ui_StartScr.prototype = $extend(GameScreen.prototype,{
 		this.InitBlue();
 		this.InitGreen();
 		this.InitRed();
+		this.InitEmpire();
 		this.gm_ctx_.InitSoundPanel(iriysoft_helper_Fwh.GetChildC(this.scr_,["mcSoundBlock"]),0.04,0.04);
 		this.gm_ctx_.music.set_master_volume(0.04);
 		this.gm_ctx_.music.Play(50);
@@ -114144,18 +114402,22 @@ ui_StartScr.prototype = $extend(GameScreen.prototype,{
 		iriysoft_helper_Fwh.ButtonChildSetText(cont,["mcRankBlock","mcProgress","txtField"],completed + "/" + total);
 	}
 	,InitBlue: function() {
-		var btn = iriysoft_helper_Fwh.ButtonInitByName(this.scr_,"button_start_0_",$bind(this,this.OnStartBlue),this.gm_ctx_.gui_snd);
+		var btn = iriysoft_helper_Fwh.ButtonInitByName(this.scr_,"button_start_2_",$bind(this,this.OnStartBlue),this.gm_ctx_.gui_snd);
 		btn.set_enable(GameApp.gm_ctx_.profile.getCompany(0).getAvailableLevelCount() >= 3);
 		this.InitRankBlock(btn,2);
 	}
 	,InitGreen: function() {
-		var btn = iriysoft_helper_Fwh.ButtonInitByName(this.scr_,"button_start_1_",$bind(this,this.OnStartGreen),this.gm_ctx_.gui_snd);
+		var btn = iriysoft_helper_Fwh.ButtonInitByName(this.scr_,"button_start_0_",$bind(this,this.OnStartGreen),this.gm_ctx_.gui_snd);
 		this.InitRankBlock(btn,0);
 	}
 	,InitRed: function() {
-		var btn = iriysoft_helper_Fwh.ButtonInitByName(this.scr_,"button_start_2_",$bind(this,this.OnStartRed),this.gm_ctx_.gui_snd);
+		var btn = iriysoft_helper_Fwh.ButtonInitByName(this.scr_,"button_start_1_",$bind(this,this.OnStartRed),this.gm_ctx_.gui_snd);
 		btn.set_enable(GameApp.gm_ctx_.profile.getCompany(0).getAvailableLevelCount() >= 3);
 		this.InitRankBlock(btn,1);
+	}
+	,InitEmpire: function() {
+		var btn = iriysoft_helper_Fwh.ButtonInitByName(this.scr_,"button_start_3_",$bind(this,this.OnStartEmpire),this.gm_ctx_.gui_snd);
+		this.InitRankBlock(btn,3);
 	}
 	,ShowChooseWindow: function() {
 		this.start_.set_visible(false);
@@ -114210,6 +114472,11 @@ ui_StartScr.prototype = $extend(GameScreen.prototype,{
 	,OnStartBlue: function(b) {
 		iriysoft_helper_Fwh.CancelEventRecursive(b);
 		this.gm_ctx_.company_id = 2;
+		this.map_scr_sg_.emit();
+	}
+	,OnStartEmpire: function(b) {
+		iriysoft_helper_Fwh.CancelEventRecursive(b);
+		this.gm_ctx_.company_id = 3;
 		this.map_scr_sg_.emit();
 	}
 	,customDispose: function() {
@@ -116667,17 +116934,15 @@ metagame_CombotantBonuses.LIFE_DRAIN_BONUS = 48;
 metagame_CombotantBonuses.BANNER_CORRUPTION_DAMAGE = 49;
 metagame_CombotantBonuses.GOLD_ON_ENEMY_DEATH = 50;
 metagame_CombotantBonuses.BONUSES_COUNT = 51;
-metagame_Edict.W_THE_LORDS_CHURCH = new metagame_Edict("冥主暗堂-解锁魂祭之旗",[new metagame_EdictContent(5,1,"解锁魂祭之旗"),new metagame_EdictContent(6,25,"+25% 旗帜持续时间"),new metagame_EdictContent(49,1,"腐蚀范围内敌军")],0,0);
-metagame_Edict.W_DUCAL_SOVEREIGNITY = new metagame_Edict("冥权统御-解锁基础亡灵",[new metagame_EdictContent(0,0,"解锁基础亡灵"),new metagame_EdictContent(50,20,"亡灵军队击杀敌军小队时 +20 金币"),new metagame_EdictContent(50,40,"亡灵军队击杀敌军小队时 +40 金币")],0,0);
-metagame_Edict.W_CALL_FOR_THE_CRUSADE = new metagame_Edict("暗影号令-解锁亡灵审判",[new metagame_EdictContent(9,1,"解锁冥雷审判"),new metagame_EdictContent(10,10,"+10% 概率直接转化敌方单位"),new metagame_EdictContent(10,20,"+20% 概率直接转化敌方单位")],4);
-metagame_Edict.W_TOWN_GUILDS = new metagame_Edict("死亡馈能-步兵转化为僵尸战士",[new metagame_EdictContent(0,1,"将卫兵转化为僵尸战士"),new metagame_EdictContent(47,10,"亡灵军队击杀敌军小队时 +10 法力"),new metagame_EdictContent(47,20,"亡灵军队击杀敌军小队时 +20 法力")],4);
-metagame_Edict.W_THE_ZEALOTS_ORDER = new metagame_Edict("死影法则-不死刺客转化为阴魂",[new metagame_EdictContent(4,1,"将侍僧转化为冥执者"),new metagame_EdictContent(12,-7,"终极技能冷却 -7%"),new metagame_EdictContent(12,-15,"终极技能冷却 -15%")],8);
-metagame_Edict.W_MECHANICS_RESEARCH = new metagame_Edict("亡械典籍-堕化射手和攻城机械",[new metagame_EdictContent(2,1,"将弓手改造为骨弩手",3,1),new metagame_EdictContent(13,7,"弓箭 / 攻城武器伤害 +7%"),new metagame_EdictContent(13,15,"弓箭 / 攻城武器伤害 +15%")],8);
-metagame_Edict.W_HEROIC_EPOS = new metagame_Edict("亡者集结-解锁亡灵召唤",[new metagame_EdictContent(14,1,"解锁亡灵大军"),new metagame_EdictContent(15,7,"召唤两批亡灵部队"),new metagame_EdictContent(15,15,"概率召唤骑兵和魔法士")],12);
-metagame_Edict.W_REGULAR_TOURNAMENTS = new metagame_Edict("暗影试炼-骑士堕化为地狱战骑",[new metagame_EdictContent(1,1,"将骑士堕化为地狱战骑"),new metagame_EdictContent(48,15,"攻击附带生命吸取 +15%"),new metagame_EdictContent(7,50,"骑兵冲锋伤害 +50%")],12);
-metagame_Edict.W_LEGION = new metagame_Edict("帝国之怒，强化终极法术， 最多可转化3个敌军",[new metagame_EdictContent(44,3,"墓穴召唤可转化最多4个敌军"),new metagame_EdictContent(45,8,"所有亡灵单位攻击伤害 +8%"),new metagame_EdictContent(46,8,"所有亡灵单位成本 -8%")],16);
-
-
+metagame_Edict.W_THE_LORDS_CHURCH = new metagame_Edict("主教会",[new metagame_EdictContent(5,1,"解锁祝圣之旗"),new metagame_EdictContent(6,25,"+25% 旗帜持续时间"),new metagame_EdictContent(6,50,"+50% 旗帜持续时间")],0,0);
+metagame_Edict.W_DUCAL_SOVEREIGNITY = new metagame_Edict("公爵主权",[new metagame_EdictContent(0,0,"解锁基础部队"),new metagame_EdictContent(8,75,"开局 +75 金币"),new metagame_EdictContent(8,150,"开局 +150 金币")],0,0);
+metagame_Edict.W_CALL_FOR_THE_CRUSADE = new metagame_Edict("十字军号召",[new metagame_EdictContent(9,1,"解锁主的审判"),new metagame_EdictContent(10,15,"+15% 主的审判伤害"),new metagame_EdictContent(10,30,"+30% 主的审判伤害")],4);
+metagame_Edict.W_TOWN_GUILDS = new metagame_Edict("城镇行会",[new metagame_EdictContent(0,1,"将卫兵升级为剑士"),new metagame_EdictContent(11,15,"+15% 要塞生命值"),new metagame_EdictContent(11,30,"+30% 要塞生命值")],4);
+metagame_Edict.W_THE_ZEALOTS_ORDER = new metagame_Edict("狂信徒教团",[new metagame_EdictContent(4,1,"将僧侣升级为狂热信徒"),new metagame_EdictContent(12,-10,"终极技能冷却 -10%"),new metagame_EdictContent(12,-20,"终极技能冷却 -20%")],7);
+metagame_Edict.W_MECHANICS_RESEARCH = new metagame_Edict("机械研究",[new metagame_EdictContent(2,1,"将弓箭手升级为弩手"),new metagame_EdictContent(13,10,"弓箭 / 攻城武器伤害 +10%"),new metagame_EdictContent(13,20,"弓箭 / 攻城武器伤害 +20%")],7);
+metagame_Edict.W_HEROIC_EPOS = new metagame_Edict("英雄史诗",[new metagame_EdictContent(14,1,"解锁英勇之旗"),new metagame_EdictContent(15,7,"部队基础士气 +7%"),new metagame_EdictContent(15,15,"部队基础士气 +15%")],11);
+metagame_Edict.W_REGULAR_TOURNAMENTS = new metagame_Edict("常规比武",[new metagame_EdictContent(1,1,"将骑士升级为冠军骑兵"),new metagame_EdictContent(7,50,"骑兵冲锋造成 2.5 倍伤害"),new metagame_EdictContent(7,100,"骑兵冲锋造成 3 倍伤害")],11);
+metagame_Edict.W_LEGION = new metagame_Edict("军团",[new metagame_EdictContent(0,2,"将步兵升级为军团步兵"),new metagame_EdictContent(16,15,"+15% 步兵生命值"),new metagame_EdictContent(16,30,"+30% 步兵生命值")],15);
 metagame_Edict.H_BLOODLUST = new metagame_Edict("嗜血-解锁嗜血之旗",[new metagame_EdictContent(17,1,"解锁嗜血之旗"),new metagame_EdictContent(18,25,"对要塞伤害 +25%"),new metagame_EdictContent(18,50,"对要塞伤害 +50%")],0,0);
 metagame_Edict.H_DECLARATION_OF_WAR = new metagame_Edict("宣战令-解锁基础部队",[new metagame_EdictContent(0,0,"解锁基础部队"),new metagame_EdictContent(19,10,"部队移动速度 +10%"),new metagame_EdictContent(19,20,"部队移动速度 +20%")],0,0);
 metagame_Edict.H_SPEEKING_WHIT_ANIMALS = new metagame_Edict("与兽沟通-解锁诱捕石蠕虫法术",[new metagame_EdictContent(20,1,"解锁诱捕石蠕虫法术"),new metagame_EdictContent(21,1,"+1 条蠕虫（延长诱捕石蠕虫）"),new metagame_EdictContent(21,2,"+2 条蠕虫（延长诱捕石蠕虫）")],4);
@@ -116697,6 +116962,15 @@ metagame_Edict.I_LIBERATION_ARMY = new metagame_Edict("解放军魂-解锁解放
 metagame_Edict.I_MAGIC_ACADEMY = new metagame_Edict("魔法学院-侍祭升级为巫师",[new metagame_EdictContent(4,1,"将侍祭升级为巫师"),new metagame_EdictContent(38,1,"魔塔提供 +1 金币/补给/法力"),new metagame_EdictContent(38,2,"魔塔提供 +2 金币/补给/法力")],12);
 metagame_Edict.I_BREAK_IN_THE_REPTILES = new metagame_Edict("驯化巨蜥-枪骑兵升级为龙枪兵",[new metagame_EdictContent(1,1,"将枪骑兵升级为龙枪兵"),new metagame_EdictContent(39,10,"骑兵生命值 +10%"),new metagame_EdictContent(39,20,"骑兵生命值 +20%")],12);
 metagame_Edict.I_GIANT_CONSTRUCTION = new metagame_Edict("巨像建造-射手升级为巨型机甲",[new metagame_EdictContent(2,2,"将射手升级为巨型机甲"),new metagame_EdictContent(40,2,"巨型机甲每秒恢复 2% 生命"),new metagame_EdictContent(40,4,"巨型机甲每秒恢复 4% 生命")],16);
+metagame_Edict.E_THE_LORDS_CHURCH = new metagame_Edict("冥主暗堂",[new metagame_EdictContent(43,1,"解锁亵渎之旗"),new metagame_EdictContent(6,25,"+25% 旗帜持续时间"),new metagame_EdictContent(49,1,"亵渎之旗腐蚀范围内敌军")],0,0);
+metagame_Edict.E_DUCAL_SOVEREIGNITY = new metagame_Edict("冥权统御",[new metagame_EdictContent(0,0,"解锁基础亡灵"),new metagame_EdictContent(50,20,"亡灵军队击杀敌军小队时 +20 金币"),new metagame_EdictContent(50,40,"亡灵军队击杀敌军小队时 +40 金币")],0,0);
+metagame_Edict.E_CALL_OF_THE_GRAVE = new metagame_Edict("亡者号令",[new metagame_EdictContent(41,1,"解锁恐惧"),new metagame_EdictContent(42,1,"解锁死者复起"),new metagame_EdictContent(44,1,"墓穴召唤可多转化 1 个敌军")],4);
+metagame_Edict.E_TOWN_GUILDS = new metagame_Edict("死亡馈能",[new metagame_EdictContent(0,1,"将不死战士转化为僵尸战士"),new metagame_EdictContent(47,10,"亡灵军队击杀敌军小队时 +10 法力"),new metagame_EdictContent(47,20,"亡灵军队击杀敌军小队时 +20 法力")],4);
+metagame_Edict.E_THE_ZEALOTS_ORDER = new metagame_Edict("死影法则",[new metagame_EdictContent(4,1,"将不死刺客转化为阴魂"),new metagame_EdictContent(12,-7,"终极技能冷却 -7%"),new metagame_EdictContent(12,-15,"终极技能冷却 -15%")],8);
+metagame_Edict.E_MECHANICS_RESEARCH = new metagame_Edict("亡械典籍",[new metagame_EdictContent(2,1,"将不死弓手转化为骷髅射手"),new metagame_EdictContent(13,7,"弓箭 / 攻城武器伤害 +7%"),new metagame_EdictContent(13,15,"弓箭 / 攻城武器伤害 +15%")],8);
+metagame_Edict.E_HEROIC_EPOS = new metagame_Edict("亡者集结",[new metagame_EdictContent(3,1,"将投石车转化为毒性投石机"),new metagame_EdictContent(15,7,"部队基础士气 +7%"),new metagame_EdictContent(15,15,"部队基础士气 +15%")],12);
+metagame_Edict.E_REGULAR_TOURNAMENTS = new metagame_Edict("暗影试炼",[new metagame_EdictContent(1,1,"将不死骑兵堕化为地狱战骑"),new metagame_EdictContent(48,15,"攻击附带生命吸取 +15%"),new metagame_EdictContent(7,50,"骑兵冲锋伤害 +50%")],12);
+metagame_Edict.E_LEGION = new metagame_Edict("帝国之怒",[new metagame_EdictContent(44,3,"墓穴召唤最多可转化 4 个敌军"),new metagame_EdictContent(45,8,"所有亡灵单位攻击伤害 +8%"),new metagame_EdictContent(46,8,"所有亡灵单位成本 -8%")],16);
 
 motion_actuators_SimpleActuator.actuators = [];
 motion_actuators_SimpleActuator.actuatorsLength = 0;
@@ -118135,7 +118409,7 @@ BattleScrProto.onMissionOver = function (stat) {
 TK.CUSTOM_MAP_BASE = 100;
 TK.customMaps = {};
 TK.__RACE = { EMPIRE: 1, WESTARIA: 2, KHAGANATE: 3, CULT: 4 };          // _hx_index
-TK.__RACE_NAME = { 1: '西利亚公国', 2: '瑞瓦迪斯帝国', 3: '卡瑞米森部落', 4: '艾斯得雷教会' };
+TK.__RACE_NAME = { 1: '瑞瓦迪斯帝国', 2: '西利亚公国', 3: '卡瑞米森部落', 4: '艾斯得雷教会' };
 TK.__COLOR_SUFFIX = { 1: 'Purple', 2: 'Green', 3: 'Red', 4: 'Blue' };   // race -> marker color
 TK.__RACE_OF_COLOR = { purple: 1, green: 2, red: 3, blue: 4 };
 TK.__COLOR_OF_RACE = { 1: 'purple', 2: 'green', 3: 'red', 4: 'blue' };
@@ -118259,6 +118533,18 @@ TK.test.nodeOwners = function () {
 TK.test.playerRaceIdx = function () { return TK.level.player().getRace()._hx_index; };
 TK.test.enemyRaceIdx = function () { return TK.level.m_def.enemyPlayers[0].getRace()._hx_index; };
 TK.test.gameApp = function () { return GameApp.instance(); };
+// GameApp.gm_ctx_ is a Haxe static (not on the instance), so expose it directly
+TK.test.ctx = function () { return GameApp.gm_ctx_; };
+// [campaign race index, first enemy race index] of a campaign level, without
+// needing a running battle (createEnemyPlayers burns the shared combatant
+// counter, so restore it like getLevelSides does)
+TK.test.levelRaces = function (cid, num) {
+  var counters = base_UniqueDescription.m_allIndexCounters;
+  var saved = counters ? counters.h['cmbtnt'] : undefined;
+  var out = [data_CompanyInfo.create(cid).getRace()._hx_index, data_LevelInfo.create(cid, num).createEnemyPlayers()[0].getRace()._hx_index];
+  if (counters) { if (saved === undefined) delete counters.h['cmbtnt']; else counters.h['cmbtnt'] = saved; }
+  return out;
+};
 TK.test.drawCounts = function () {
   var L = TK.lockstep, out = {};
   if (L.drawCounts) L.drawCounts.forEach(function (v, k) { out[k] = v; });
@@ -118900,18 +119186,20 @@ TK.test.alignCompanyXp = function (xp) {
   } catch (e) { return 'ERR:' + e.message; }
 };
 
-// every campaign level (3 companies x 10 missions), id encodes
+// every campaign level (4 companies x 10 missions), id encodes
 // companyId*10 + levelNum, plus saved custom maps at id 100+, for the
 // lobby's level dropdown
 TK.test.getLevelList = function () {
   var out = [];
-  for (var cid = 0; cid < 3; cid++) {
+  for (var cid = 0; cid < 4; cid++) {
+    var campName = '战役' + (cid + 1);
+    try { campName = TK.__RACE_NAME[data_CompanyInfo.create(cid).getRace()._hx_index] || campName; } catch (e) { }
     for (var i = 0; i < 10; i++) {
       var li = data_LevelInfo.create(cid, i);
       if (li == null) continue;
       var name = null;
       try { name = li.getMissionCaption(); } catch (e) { }
-      out.push({ id: cid * 10 + i, name: '战役' + (cid + 1) + '·' + ((name && String(name).length) ? String(name) : ('关卡 ' + (i + 1))) });
+      out.push({ id: cid * 10 + i, name: campName + '·' + ((name && String(name).length) ? String(name) : ('关卡 ' + (i + 1))) });
     }
   }
   try {
@@ -118957,7 +119245,7 @@ TK.test.getLevelSides = function (levelId) {
     var li = data_LevelInfo.create(cid, ln);
     var races = [data_CompanyInfo.create(cid).getRace(), li.createEnemyPlayers()[0].getRace()];
     if (counters) { if (saved === undefined) delete counters.h['cmbtnt']; else counters.h['cmbtnt'] = saved; }
-    var CN = { 'Rivadis Empire': '西利亚公国', 'Duchy of Westaria': '瑞瓦迪斯帝国', 'Crimson Horde': '卡瑞米森部落', 'Icedales Cult': '艾斯得雷教会' };
+    var CN = { 'Rivadis Empire': '瑞瓦迪斯帝国', 'Duchy of Westaria': '西利亚公国', 'Crimson Horde': '卡瑞米森部落', 'Icedales Cult': '艾斯得雷教会' };
     for (var i = 0; i < 2; i++) {
       var en = battle_CombotantData.getCombotantName(races[i]);
       if (en) out[i].name = CN[en] || en;
@@ -118967,6 +119255,12 @@ TK.test.getLevelSides = function (levelId) {
 };
 
 } catch (e) { console.warn('[TakeoverNet] bridge disabled:', e); } })();
+
+
+
+
+
+
 
 
 

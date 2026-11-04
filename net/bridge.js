@@ -314,7 +314,7 @@ BattleScrProto.onMissionOver = function (stat) {
 TK.CUSTOM_MAP_BASE = 100;
 TK.customMaps = {};
 TK.__RACE = { EMPIRE: 1, WESTARIA: 2, KHAGANATE: 3, CULT: 4 };          // _hx_index
-TK.__RACE_NAME = { 1: '西利亚公国', 2: '瑞瓦迪斯帝国', 3: '卡瑞米森部落', 4: '艾斯得雷教会' };
+TK.__RACE_NAME = { 1: '瑞瓦迪斯帝国', 2: '西利亚公国', 3: '卡瑞米森部落', 4: '艾斯得雷教会' };
 TK.__COLOR_SUFFIX = { 1: 'Purple', 2: 'Green', 3: 'Red', 4: 'Blue' };   // race -> marker color
 TK.__RACE_OF_COLOR = { purple: 1, green: 2, red: 3, blue: 4 };
 TK.__COLOR_OF_RACE = { 1: 'purple', 2: 'green', 3: 'red', 4: 'blue' };
@@ -438,6 +438,18 @@ TK.test.nodeOwners = function () {
 TK.test.playerRaceIdx = function () { return TK.level.player().getRace()._hx_index; };
 TK.test.enemyRaceIdx = function () { return TK.level.m_def.enemyPlayers[0].getRace()._hx_index; };
 TK.test.gameApp = function () { return GameApp.instance(); };
+// GameApp.gm_ctx_ is a Haxe static (not on the instance), so expose it directly
+TK.test.ctx = function () { return GameApp.gm_ctx_; };
+// [campaign race index, first enemy race index] of a campaign level, without
+// needing a running battle (createEnemyPlayers burns the shared combatant
+// counter, so restore it like getLevelSides does)
+TK.test.levelRaces = function (cid, num) {
+  var counters = base_UniqueDescription.m_allIndexCounters;
+  var saved = counters ? counters.h['cmbtnt'] : undefined;
+  var out = [data_CompanyInfo.create(cid).getRace()._hx_index, data_LevelInfo.create(cid, num).createEnemyPlayers()[0].getRace()._hx_index];
+  if (counters) { if (saved === undefined) delete counters.h['cmbtnt']; else counters.h['cmbtnt'] = saved; }
+  return out;
+};
 TK.test.drawCounts = function () {
   var L = TK.lockstep, out = {};
   if (L.drawCounts) L.drawCounts.forEach(function (v, k) { out[k] = v; });
@@ -1079,18 +1091,20 @@ TK.test.alignCompanyXp = function (xp) {
   } catch (e) { return 'ERR:' + e.message; }
 };
 
-// every campaign level (3 companies x 10 missions), id encodes
+// every campaign level (4 companies x 10 missions), id encodes
 // companyId*10 + levelNum, plus saved custom maps at id 100+, for the
 // lobby's level dropdown
 TK.test.getLevelList = function () {
   var out = [];
-  for (var cid = 0; cid < 3; cid++) {
+  for (var cid = 0; cid < 4; cid++) {
+    var campName = '战役' + (cid + 1);
+    try { campName = TK.__RACE_NAME[data_CompanyInfo.create(cid).getRace()._hx_index] || campName; } catch (e) { }
     for (var i = 0; i < 10; i++) {
       var li = data_LevelInfo.create(cid, i);
       if (li == null) continue;
       var name = null;
       try { name = li.getMissionCaption(); } catch (e) { }
-      out.push({ id: cid * 10 + i, name: '战役' + (cid + 1) + '·' + ((name && String(name).length) ? String(name) : ('关卡 ' + (i + 1))) });
+      out.push({ id: cid * 10 + i, name: campName + '·' + ((name && String(name).length) ? String(name) : ('关卡 ' + (i + 1))) });
     }
   }
   try {
@@ -1136,7 +1150,7 @@ TK.test.getLevelSides = function (levelId) {
     var li = data_LevelInfo.create(cid, ln);
     var races = [data_CompanyInfo.create(cid).getRace(), li.createEnemyPlayers()[0].getRace()];
     if (counters) { if (saved === undefined) delete counters.h['cmbtnt']; else counters.h['cmbtnt'] = saved; }
-    var CN = { 'Rivadis Empire': '西利亚公国', 'Duchy of Westaria': '瑞瓦迪斯帝国', 'Crimson Horde': '卡瑞米森部落', 'Icedales Cult': '艾斯得雷教会' };
+    var CN = { 'Rivadis Empire': '瑞瓦迪斯帝国', 'Duchy of Westaria': '西利亚公国', 'Crimson Horde': '卡瑞米森部落', 'Icedales Cult': '艾斯得雷教会' };
     for (var i = 0; i < 2; i++) {
       var en = battle_CombotantData.getCombotantName(races[i]);
       if (en) out[i].name = CN[en] || en;

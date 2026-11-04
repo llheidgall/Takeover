@@ -10,7 +10,7 @@ const names = process.argv.slice(2).filter(a => !a.startsWith('--'));
 
 const ALL = [
   'bridge-init', 'command-inject', 'lockstep-determinism', 'regression-singleplayer',
-  'lobby-full-flow', 'pvp-match', 'scenario-match', 'editor-smoke', 'custom-map',
+  'factions-4', 'lobby-full-flow', 'pvp-match', 'scenario-match', 'editor-smoke', 'custom-map',
   'seats-match', 'four-player-match', 'custom-map-alltypes', 'desync-soak',
 ];
 const list = names.length ? names : (fast ? ALL.filter(t => t !== 'desync-soak') : ALL);

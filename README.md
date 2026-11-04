@@ -35,3 +35,18 @@ node tools/analyze-session-log.mjs logs/*.log --json          # 机器可读
 - 端到端：`npm run test:e2e -- --all`（Playwright，默认用系统 Edge；`TK_EDGE_PROFILE=0` 用临时配置）
 - 单跑某个 E2E：`node tests/e2e/<name>.mjs`，如 `bridge-init`、`command-inject`、`lockstep-determinism`、`regression-singleplayer`、`lobby-full-flow`、`pvp-match`
 
+## 单机四阵营
+选阵营界面 4 面旗帜，**旗位与 company 一一对应**（`button_start_N_` 就是 company N，从 1 到 4 从左到右排）：
+
+| 旗位 | 阵营 | company | race | 关卡 |
+| --- | --- | --- | --- | --- |
+| 1 | 西利亚公国 Duchy of Westaria（绿旗） | 0 | 2 | 8 |
+| 2 | 卡瑞米森部落 Crimson Horde（红旗） | 1 | 3 | 10 |
+| 3 | 艾斯得雷教会 Icedales Cult（蓝旗） | 2 | 4 | 10 |
+| 4 | 瑞瓦迪斯帝国 Rivadis Empire（蓝旗） | 3 | 1 | 10 |
+
+- 公国的战役素材只有 8 关（原版内容），所以地图上第 9、10 关不出现（进度显示 0/8）；存档结构仍是每阵营 10 条，旧存档照常可读。
+- 其余三家用 10 关文案；帝国沿用项目里原有的那套 10 关（帝国再临 … 最后一战），不另写剧情。
+- 帝国战斗单位/条令沿用亡灵那套，战役地图复用公国 1-10 关美术（关卡 UID 31-40 在 `level_LevelParser.init` 里 `-30` 映射）。
+- 帝国的 10 关敌人配置避开了「自己打自己」（亡灵 vs 亡灵会让战斗初始化崩），改由公国/部落/教会按关卡组合。
+

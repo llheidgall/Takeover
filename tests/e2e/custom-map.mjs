@@ -31,7 +31,7 @@ assert.ok(id >= 100, 'custom id assigned (got ' + id + ')');
 const list = await pageA.evaluate(() => window.TakeoverNet.test.getLevelList().filter(l => l.id >= 100));
 assert.equal(list.length, 1, 'custom map appears in the level list');
 const sides = await pageA.evaluate(i => window.TakeoverNet.test.getLevelSides(i), id);
-assert.equal(sides[0].name, '瑞瓦迪斯帝国', 'side0 = camp race');
+assert.equal(sides[0].name, '西利亚公国', 'side0 = camp race');
 assert.equal(sides[1].name, '卡瑞米森部落', 'side1 = enemy race');
 
 // proper match-order start: lockstep first, then activate (guest carries the

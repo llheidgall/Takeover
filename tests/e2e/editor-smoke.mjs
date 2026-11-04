@@ -20,9 +20,9 @@ await page.click('#tk-lobby .tk-open-btn');      // open the lobby panel first
 await page.click('#tk-lobby .tk-ed-open-btn');
 await page.waitForSelector('#tk-editor.tk-ed-open', { timeout: 5000 });
 
-// 2) level select filled with all 30 levels; preview auto-loads the node table
+// 2) level select filled with all 40 levels (4 campaigns x 10); preview auto-loads the node table
 const optCount = await page.evaluate(() => document.querySelectorAll('#tk-editor .tk-sc-level option').length);
-assert.equal(optCount, 30, '30 levels in editor select, got ' + optCount);
+assert.equal(optCount, 40, '40 levels in editor select, got ' + optCount);
 await page.waitForFunction(() => document.querySelectorAll('#tk-editor .tk-sc-nrow').length > 0, null, { timeout: 60000 });
 const nodeRows = await page.evaluate(() => document.querySelectorAll('#tk-editor .tk-sc-nrow').length);
 console.log('editor preview ready, nodes:', nodeRows);
@@ -56,24 +56,29 @@ assert.equal(sq.length, 1, 'squad row added to draft');
 await page.click('.tk-tab-map');
 await page.waitForSelector('.tk-pane-map:not([style*="display: none"])', { timeout: 5000 });
 const cv = page.locator('#tk-editor .tk-mp-canvas');
+// the canvas is drawn in its own 720x440 space but laid out at whatever CSS
+// size the pane gives it, so every click must go through the same
+// canvas->page mapping (mixing locator positions with canvas coords misses
+// the 16px node hit box and silently produces no nodes/edges)
+const boxes = await cv.boundingBox();
+const pt = (x, y) => ({ x: Math.round(boxes.x + x * (boxes.width / 720)), y: Math.round(boxes.y + y * (boxes.height / 440)) });
+const clickAt = async (x, y) => { const p = pt(x, y); await page.mouse.click(p.x, p.y); };
 // set node type to castle, place two castles + connect
 await page.selectOption('.tk-mp-type', 'castle');
 await page.selectOption('.tk-mp-color', 'green');
-await cv.click({ position: { x: 140, y: 90 } });
+await clickAt(140, 90);
 await page.selectOption('.tk-mp-color', 'red');
-await cv.click({ position: { x: 560, y: 330 } });
+await clickAt(560, 330);
 // towns between them
 await page.selectOption('.tk-mp-type', 'town');
-await cv.click({ position: { x: 350, y: 120 } });
-await cv.click({ position: { x: 350, y: 320 } });
+await clickAt(350, 120);
+await clickAt(350, 320);
 // edge mode: connect node1-node3 and node2-node4
 await page.click('.tk-mp-t-edge');
-const boxes = await cv.boundingBox();
-const pt = (x, y) => ({ x: Math.round(boxes.x + x * (boxes.width / 720)), y: Math.round(boxes.y + y * (boxes.height / 440)) });
-await page.mouse.click(pt(140, 90).x, pt(140, 90).y);
-await page.mouse.click(pt(350, 320).x, pt(350, 320).y);
-await page.mouse.click(pt(350, 120).x, pt(350, 120).y);
-await page.mouse.click(pt(560, 330).x, pt(560, 330).y);
+await clickAt(140, 90);
+await clickAt(350, 320);
+await clickAt(350, 120);
+await clickAt(560, 330);
 const draft = await page.evaluate(() => ({
   nodes: (window.TakeoverNet.test.getLevelList().filter(l => l.id >= 100)).length,
 }));

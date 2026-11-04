@@ -1,0 +1,219 @@
+// 4 阵营回归：选阵营界面 4 面旗、第 4 阵营（瑞瓦迪斯帝国）可进地图/条令/战斗，
+// 以及新增阵营后的存档前向/后向兼容。
+import { startServer } from '../../server/server.js';
+import { openPage, launchBrowser } from './helpers.mjs';
+import assert from 'node:assert';
+import { fileURLToPath } from 'node:url';
+
+const root = fileURLToPath(new URL('../..', import.meta.url));
+const srv = await startServer({ rootDir: root, port: 0 });
+const browser = await launchBrowser();
+const { page, errors } = await openPage(browser, srv.port);
+
+// 1) 选阵营界面：4 个旗帜按钮都在
+const buttons = await page.evaluate(() => {
+  const scr = window.TakeoverNet.test.gameApp().screenManager.get_topState();
+  scr.ShowChooseWindow();
+  const out = {};
+  ['button_start_0_', 'button_start_1_', 'button_start_2_', 'button_start_3_'].forEach(n => {
+    const b = scr.choose_.getChildByName(n);
+    out[n] = b ? { visible: b.get_visible(), x: Math.round(b.get_x()) } : null;
+  });
+  return out;
+});
+for (const name of ['button_start_0_', 'button_start_1_', 'button_start_2_', 'button_start_3_']) {
+  assert.ok(buttons[name], `${name} exists`);
+  assert.equal(buttons[name].visible, true, `${name} visible`);
+}
+const xs = ['button_start_0_', 'button_start_1_', 'button_start_2_', 'button_start_3_'].map(n => buttons[n].x);
+assert.deepEqual(xs, [...xs].sort((a, b) => a - b), 'four banners laid out left to right without overlap order change');
+assert.ok(xs[3] - xs[0] >= 600, `banners spread across the row (got ${xs.join(',')})`);
+
+// 1b) 旗位与阵营一一对应：button_start_N_ 就是 company N，进度分母按各自战役关卡数
+const perFlag = await page.evaluate(() => {
+  const scr = window.TakeoverNet.test.gameApp().screenManager.get_topState();
+  const walk = (o, out) => {
+    const n = o.get_numChildren ? o.get_numChildren() : 0;
+    for (let i = 0; i < n; i++) {
+      const c = o.getChildAt(i);
+      const t = c.get_text ? c.get_text() : null;
+      if (t && /\d+\/\d+/.test(String(t))) out.push(String(t).trim());
+      walk(c, out);
+    }
+    return out;
+  };
+  const out = {};
+  for (let i = 0; i < 4; i++) out[i] = walk(scr.choose_.getChildByName('button_start_' + i + '_'), [])[0] || null;
+  return out;
+});
+assert.equal(perFlag[0], '0/8', `duchy banner shows 8 levels (got ${perFlag[0]})`);
+assert.equal(perFlag[1], '0/10', `horde banner shows 10 levels (got ${perFlag[1]})`);
+assert.equal(perFlag[2], '0/10', `cult banner shows 10 levels (got ${perFlag[2]})`);
+assert.equal(perFlag[3], '0/10', `empire banner shows 10 levels (got ${perFlag[3]})`);
+
+// 2) 第 4 阵营进入地图：标题、阵营 id、关卡数
+await page.evaluate(() => {
+  const scr = window.TakeoverNet.test.gameApp().screenManager.get_topState();
+  scr.OnStartEmpire(scr.choose_.getChildByName('button_start_3_'));
+});
+await page.waitForFunction(() => {
+  const scr = window.TakeoverNet.test.gameApp().screenManager.get_topState();
+  return scr && scr.__class__ && scr.__class__.__name__ === 'ui.MapScr';
+}, null, { timeout: 30000 });
+const map = await page.evaluate(() => {
+  const scr = window.TakeoverNet.test.gameApp().screenManager.get_topState();
+  const title = scr.main_l_.getChildByName('map_scenario_green_').getChildByName('txtCampaignName');
+  const c = scr.gm_ctx_.profile.selectedCompany();
+  return {
+    title: title ? title.get_text() : null,
+    company: c.info().id(),
+    race: c.info().getRace()._hx_index,
+    totalLevels: c.getTotalLevelCount(),
+    hasLevel1: !!scr.main_l_.getChildByName('map_scenario_green_').getChildByName('button_level0_'),
+  };
+});
+assert.equal(map.company, 3, 'company 3 selected');
+assert.equal(map.race, 1, 'company 3 maps to race TheEmpire');
+assert.equal(map.totalLevels, 10, 'empire campaign has 10 levels');
+assert.equal(map.title, '瑞瓦迪斯战役', 'empire campaign title');
+assert.ok(map.hasLevel1, 'first empire level button present');
+
+// 3) 条令界面：帝国用的是自己的亡灵条令组
+await page.evaluate(() => {
+  const scr = window.TakeoverNet.test.gameApp().screenManager.get_topState();
+  scr.OnEdicts(null);
+});
+await page.waitForFunction(() => {
+  const scr = window.TakeoverNet.test.gameApp().screenManager.get_topState();
+  return scr && scr.__class__ && scr.__class__.__name__ === 'ui.EdictsScr';
+}, null, { timeout: 30000 });
+const edicts = await page.evaluate(() => {
+  const scr = window.TakeoverNet.test.gameApp().screenManager.get_topState();
+  const c = scr.gm_ctx_.profile.selectedCompany();
+  const groups = c.raceEdicts().getEdicts();
+  const names = [];
+  for (let i = 0; i < groups.length; i++) for (let k = 0; k < groups[i].length; k++) names.push(groups[i][k].name);
+  return { names, rendered: scr.edicts_.length };
+});
+assert.equal(edicts.names.length, 9, 'empire has 9 edicts');
+assert.ok(edicts.names.indexOf('冥主暗堂') >= 0, `empire edict set in use (${edicts.names.join('/')})`);
+assert.equal(edicts.rendered, 9, 'edict ui built for all 9');
+
+// 4) 帝国第 1 关能从 UI 开打
+await page.evaluate(() => {
+  const scr = window.TakeoverNet.test.gameApp().screenManager.get_topState();
+  scr.map_scr_sg_.emit();
+});
+await page.waitForFunction(() => {
+  const scr = window.TakeoverNet.test.gameApp().screenManager.get_topState();
+  return scr && scr.__class__ && scr.__class__.__name__ === 'ui.MapScr';
+}, null, { timeout: 30000 });
+await page.evaluate(() => {
+  const scr = window.TakeoverNet.test.gameApp().screenManager.get_topState();
+  scr.game_scr_sg_.emit(0);
+});
+await page.waitForFunction(() => {
+  const scr = window.TakeoverNet.test.gameApp().screenManager.get_topState();
+  return scr && scr.__class__ && scr.__class__.__name__ === 'ui.BattleScr';
+}, null, { timeout: 120000 }).catch((e) => console.log('battle wait:', e.message.split('\n')[0]));
+await page.waitForTimeout(3000);
+const battle = await page.evaluate(() => {
+  const app = window.TakeoverNet.test.gameApp();
+  const scr = app.screenManager.get_topState();
+  // gm_ctx_ 是 GameApp 的静态字段（Haxe static），不在实例上
+  const ctx = window.TakeoverNet.test.ctx();
+  const prof = ctx.profile;
+  const lvl = window.TakeoverNet.level;
+  return {
+    screen: scr && scr.__class__ ? scr.__class__.__name__ : '?',
+    playerRace: prof.selectedCompany().info().getRace()._hx_index,
+    enemyRace: (function () {
+      try { return window.TakeoverNet.test.levelRaces(3, 0)[1]; } catch (e) { return 'err:' + e; }
+    })(),
+    levelLoaded: !!lvl,
+  };
+});
+assert.equal(battle.screen, 'ui.BattleScr', 'battle screen entered from the empire campaign');
+assert.equal(battle.playerRace, 1, 'player plays TheEmpire');
+assert.equal(battle.enemyRace, 2, 'first empire level fights the duchy (Westaria)');
+
+// 5) 存档：新格式往返 + 旧格式（3 阵营）向后兼容
+const save = await page.evaluate(() => {
+  const ctx = window.TakeoverNet.test.ctx();
+  ctx.profile.getCompany(3).set_xp(4321);
+  ctx.Save();
+  const fresh = ctx.ProfileFromSave();
+
+  // 模拟旧存档：只写 3 个阵营 + 徽章
+  const proto = Object.getPrototypeOf(ctx.profile);
+  const orig = proto.serializeCompanyBlock;
+  proto.serializeCompanyBlock = function (d) {
+    for (let i = 0; i < 3; i++) this.m_allCompany[i].serialize(d);
+    this.m_badges.serialize(d);
+  };
+  ctx.Save();
+  proto.serializeCompanyBlock = orig;
+  let oldLoad = null, oldErr = null;
+  try { oldLoad = ctx.ProfileFromSave(); } catch (e) { oldErr = String(e); }
+
+  return {
+    newXp: fresh.getCompany(3).xp(),
+    newCompanies: fresh.m_allCompany.length,
+    oldErr,
+    oldCompany3: oldLoad ? (oldLoad.getCompany(3) ? { xp: oldLoad.getCompany(3).xp(), levels: oldLoad.getCompany(3).getTotalLevelCount() } : null) : 'no-profile',
+    oldCompany0Xp: oldLoad ? oldLoad.getCompany(0).xp() : null,
+    oldEdicts: oldLoad ? (function () {
+      try {
+        const groups = oldLoad.getCompany(3).raceEdicts().getEdicts();
+        let n = 0;
+        for (let i = 0; i < groups.length; i++) n += groups[i].length;
+        return n;
+      } catch (e) { return 'err:' + e; }
+    })() : null,
+  };
+});
+assert.equal(save.newCompanies, 4, 'profile holds 4 companies');
+assert.equal(save.newXp, 4321, 'company 3 state survives save/load');
+assert.equal(save.oldErr, null, `loading a 3-company save must not throw (${save.oldErr})`);
+assert.ok(save.oldCompany3 && save.oldCompany3.levels === 10, 'company 3 falls back to a clean 10-level block');
+assert.equal(save.oldCompany3.xp, 0, 'company 3 reset when the save predates it');
+assert.equal(save.oldCompany0Xp, 0, 'company 0 still readable after an old save is loaded');
+assert.equal(save.oldEdicts, 9, 'company 3 edicts usable after an old save is loaded');
+
+// 5) 公国战役只有 8 关（素材只有 8 关），第 9、10 关在地图上不出现
+await page.goto(`http://localhost:${srv.port}/index.html`, { waitUntil: 'load' });
+await page.waitForFunction(() => window.TakeoverNet && window.TakeoverNet.test, null, { timeout: 45000 });
+for (let i = 0; i < 30; i++) {
+  const ready = await page.evaluate(() => { try { return !!window.TakeoverNet.test.gameApp(); } catch { return false; } }).catch(() => false);
+  if (ready) break;
+  await page.mouse.click(640, 600).catch(() => {});
+  await page.waitForTimeout(1500);
+}
+await page.evaluate(() => { if (window.hideUpdatePopup) window.hideUpdatePopup(); }).catch(() => {});
+await page.evaluate(() => {
+  const scr = window.TakeoverNet.test.gameApp().screenManager.get_topState();
+  scr.OnStartGreen(scr.choose_.getChildByName('button_start_0_'));
+});
+await page.waitForFunction(() => {
+  const scr = window.TakeoverNet.test.gameApp().screenManager.get_topState();
+  return scr && scr.__class__ && scr.__class__.__name__ === 'ui.MapScr';
+}, null, { timeout: 30000 });
+const duchy = await page.evaluate(() => {
+  const scr = window.TakeoverNet.test.gameApp().screenManager.get_topState();
+  const c = scr.gm_ctx_.profile.selectedCompany();
+  const grp = scr.main_l_.getChildByName('map_scenario_green_');
+  const shown = [];
+  for (let i = 0; i < 10; i++) {
+    const b = grp.getChildByName('button_level' + i + '_');
+    if (b && b.get_visible()) shown.push(i + 1);
+  }
+  return { company: c.info().id(), total: c.getTotalLevelCount(), shown };
+});
+assert.equal(duchy.company, 0, 'duchy banner starts company 0');
+assert.equal(duchy.total, 8, 'duchy campaign has 8 levels');
+assert.ok(duchy.shown.every(n => n <= 8), `no level node past 8 is shown (got ${duchy.shown.join(',')})`);
+
+assert.equal(errors.length, 0, `page errors: ${errors.join('; ')}`);
+await page.screenshot({ path: '/tmp/f40-factions4.png' });
+await browser.close(); srv.close();
+console.log('PASS factions-4');
