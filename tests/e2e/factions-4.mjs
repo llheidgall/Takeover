@@ -73,6 +73,34 @@ assert.equal(bannerTiles[0], 326, 'duchy banner tile 326');
 assert.equal(bannerTiles[3], 900, `empire banner has its own tile (got ${bannerTiles[3]})`);
 assert.notEqual(bannerTiles[2], bannerTiles[3], 'empire no longer shares the cult banner art');
 
+// 1d) 点旗帜的「下半部分」也要能进（按钮命中区域只覆盖上半，靠坐标兜底）
+const posDuchy = await page.evaluate(() => {
+  const scr = window.TakeoverNet.test.gameApp().screenManager.get_topState();
+  const b = scr.choose_.getChildByName('button_start_0_');
+  return { p: window.TakeoverNet.test.globalPos(b), h: Math.round(b.get_height()) };
+});
+await page.mouse.click(posDuchy.p.x + 110, posDuchy.p.y + Math.round(posDuchy.h * 0.85));
+await page.waitForFunction(() => {
+  const s = window.TakeoverNet.test.gameApp().screenManager.get_topState();
+  return s && s.__class__ && s.__class__.__name__ === 'ui.MapScr';
+}, null, { timeout: 30000 });
+const lowerPick = await page.evaluate(() => ({
+  top: window.TakeoverNet.test.gameApp().screenManager.get_topState().__class__.__name__,
+  company: window.TakeoverNet.test.ctx().company_id,
+}));
+assert.equal(lowerPick.top, 'ui.MapScr', 'clicking the lower half of a banner enters the map');
+assert.equal(lowerPick.company, 0, 'lower-half click picks the duchy (company 0)');
+// 回到选阵营界面（重新载入页面，避免界面栈被拆掉）
+await page.goto(`http://localhost:${srv.port}/index.html`, { waitUntil: 'load' });
+await page.waitForFunction(() => window.TakeoverNet && window.TakeoverNet.test, null, { timeout: 45000 });
+for (let i = 0; i < 30; i++) {
+  const ready = await page.evaluate(() => { try { return !!window.TakeoverNet.test.gameApp(); } catch { return false; } }).catch(() => false);
+  if (ready) break;
+  await page.mouse.click(640, 600).catch(() => {});
+  await page.waitForTimeout(1500);
+}
+await page.evaluate(() => { if (window.hideUpdatePopup) window.hideUpdatePopup(); }).catch(() => {});
+
 // 2) 第 4 阵营进入地图：标题、阵营 id、关卡数
 await page.evaluate(() => {
   const scr = window.TakeoverNet.test.gameApp().screenManager.get_topState();

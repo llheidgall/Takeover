@@ -114368,6 +114368,7 @@ ui_StartScr.prototype = $extend(GameScreen.prototype,{
 		this.InitGreen();
 		this.InitRed();
 		this.InitEmpire();
+		this.m_stage_hooked_ = false;
 		this.gm_ctx_.InitSoundPanel(iriysoft_helper_Fwh.GetChildC(this.scr_,["mcSoundBlock"]),0.04,0.04);
 		this.gm_ctx_.music.set_master_volume(0.04);
 		this.gm_ctx_.music.Play(50);
@@ -114464,6 +114465,46 @@ ui_StartScr.prototype = $extend(GameScreen.prototype,{
 			bmp.set_y(anim.get_y());
 			face.removeChild(anim);
 			face.addChildAt(bmp,idx);
+		}
+	}
+	,m_lastPickAt_: null
+	,OnChooseTapAt: function(sx,sy) {
+		// 兜底：旗帜按钮的命中区域只覆盖上半部分，下半点不到。
+		// 这里按坐标判断落在哪面旗上，直接走对应的 OnStartXxx。
+		if(this.choose_ == null || !this.choose_.get_visible()) {
+			return;
+		}
+		var now = Date.now();
+		if(this.m_lastPickAt_ != null && now - this.m_lastPickAt_ < 600) {
+			return;
+		}
+		var p = this.main_l_.globalToLocal(new openfl_geom_Point(sx,sy));
+		var lx = p.x - this.choose_.get_x();
+		var ly = p.y - this.choose_.get_y();
+		var _g = 0;
+		while(_g < 4) {
+			var i = _g++;
+			var btn = this.choose_.getChildByName("button_start_" + i + "_");
+			if(btn == null) {
+				continue;
+			}
+			var bx = btn.get_x();
+			var by = btn.get_y();
+			var bw = btn.get_width();
+			var bh = btn.get_height();
+			if(lx >= bx && lx <= bx + bw && ly >= by && ly <= by + bh) {
+				this.m_lastPickAt_ = now;
+				if(i == 0) {
+					this.OnStartGreen(btn);
+				} else if(i == 1) {
+					this.OnStartRed(btn);
+				} else if(i == 2) {
+					this.OnStartBlue(btn);
+				} else {
+					this.OnStartEmpire(btn);
+				}
+				return;
+			}
 		}
 	}
 	,ShowChooseWindow: function() {
@@ -114569,6 +114610,44 @@ ui_StartScr.prototype = $extend(GameScreen.prototype,{
 	,back_alpha_: null
 	,__class__: ui_StartScr
 });
+/* 选阵营兜底：DOM 层监听点击，坐标落在旗帜矩形内就直接选阵营（按钮下半部点不到） */
+(function(){
+	if(typeof document == "undefined") {
+		return;
+	}
+	document.addEventListener("mouseup",function(ev){
+		try {
+			var app = GameApp.instance();
+			if(app == null) {
+				return;
+			}
+			var top = app.screenManager.get_topState();
+			if(top == null || top.__class__ == null || top.__class__.__name__ !== "ui.StartScr") {
+				return;
+			}
+			if(top.choose_ == null || !top.choose_.get_visible()) {
+				return;
+			}
+			var canvas = document.querySelector("#openfl-content canvas");
+			if(canvas == null) {
+				canvas = document.querySelector("canvas");
+			}
+			if(canvas == null) {
+				return;
+			}
+			var r = canvas.getBoundingClientRect();
+			if(r.width <= 0 || r.height <= 0) {
+				return;
+			}
+			var stage = openfl_Lib.get_current().stage;
+			var sx = (ev.clientX - r.left) / r.width * stage.stageWidth;
+			var sy = (ev.clientY - r.top) / r.height * stage.stageHeight;
+			top.OnChooseTapAt(sx,sy);
+		} catch(e) {
+		}
+	},true);
+})();
+
 var ui_TutorialWnd = function(_refBattle,_levelID) {
 	if(_levelID == null) {
 		_levelID = 0;
