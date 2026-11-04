@@ -16,6 +16,20 @@ A h5 game,which named Takeover
 - `net/`：客户端大厅 UI（`lobby.js`）、自定义开局编辑器（`editor.js`）、指令应用（`commands.js`）、桥接源码（`bridge.js`，经 `tools/inject-bridge.mjs` 注入 takeover.js 尾部，改游戏入口需 `node tools/inject-bridge.mjs takeover.js --rebuild`）
 - 同步模型：lockstep 定步长（50ms/tick，指令帧按双方到齐后重放）、mulberry32 种子随机、每 40 tick 状态哈希比对
 
+### 试玩后读日志
+对局问题（不同步、卡住、开不了局）靠日志定位，服务端既有的诊断都会打到 `npm start` 的控制台，也会落盘到 `logs/server-*.log`。读的时候别肉眼扫，用分析器：
+
+```bash
+node tools/analyze-session-log.mjs logs/server-20261104-180000.log
+node tools/analyze-session-log.mjs logs/*.log --room room-0   # 只看某个房间
+node tools/analyze-session-log.mjs logs/*.log --json          # 机器可读
+```
+
+它会还原每个房间的时间线（建房 / 加入 / 准备 / 开局 / 离开 / 复位），并直接点出异常：
+`ready-but-no-start`（全员准备却没开局）、`stuck-playing`（赛后没回大厅，再来一局会被拒）、
+`tick-gap`（lockstep 停摆几秒）、`half-open`（靠 ping 超时才清掉的幽灵席位）、
+`desync`（附首个分叉帧与前后上下文）。有异常时退出码为 1，可以接进 CI。
+
 ### 测试
 - 单元：`npm test`（房间/协议/指令/注入器等，纯 Node）
 - 端到端：`npm run test:e2e -- --all`（Playwright，默认用系统 Edge；`TK_EDGE_PROFILE=0` 用临时配置）
