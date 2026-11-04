@@ -114418,6 +114418,45 @@ ui_StartScr.prototype = $extend(GameScreen.prototype,{
 	,InitEmpire: function() {
 		var btn = iriysoft_helper_Fwh.ButtonInitByName(this.scr_,"button_start_3_",$bind(this,this.OnStartEmpire),this.gm_ctx_.gui_snd);
 		this.InitRankBlock(btn,3);
+		this.ApplyEmpireBanner(btn);
+	}
+	,ApplyEmpireBanner: function(btn) {
+		// 帝国用自己的旗帜符号：图集里新增的帧 900（黑旗），锚点与公国旗一致。
+		// 四个状态面都换掉，否则悬停/按下时会闪回别的旗。
+		var faces = ["face_up","face_down","face_over","face_disabled"];
+		var _g = 0;
+		while(_g < faces.length) {
+			var face = btn.getChildByName(faces[_g++]);
+			if(face == null) {
+				continue;
+			}
+			var anim = null;
+			var idx = 0;
+			var i = 0;
+			var n = face.get_numChildren();
+			while(i < n) {
+				var c = face.getChildAt(i);
+				if(c.__class__ != null && c.__class__.__name__ === "iriysoft.graphic.IsfRasterAnimationNME") {
+					anim = c;
+					idx = i;
+					break;
+				}
+				i++;
+			}
+			if(anim == null) {
+				continue;
+			}
+			var tile = new iriysoft_graphic_atlas_IsfImageTT(3,900,113,207,225,436,false);
+			var bmp = new iriysoft_graphic_IsfBitmapNME(tile);
+			bmp.set_x(anim.get_x());
+			bmp.set_y(anim.get_y());
+			if(anim.get_scaleX != null) {
+				bmp.set_scaleX(anim.get_scaleX());
+				bmp.set_scaleY(anim.get_scaleY());
+			}
+			face.removeChild(anim);
+			face.addChildAt(bmp,idx);
+		}
 	}
 	,ShowChooseWindow: function() {
 		this.start_.set_visible(false);
@@ -119255,6 +119294,10 @@ TK.test.getLevelSides = function (levelId) {
 };
 
 } catch (e) { console.warn('[TakeoverNet] bridge disabled:', e); } })();
+
+
+
+
 
 
 

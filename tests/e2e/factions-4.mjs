@@ -51,6 +51,28 @@ assert.equal(perFlag[1], '0/10', `horde banner shows 10 levels (got ${perFlag[1]
 assert.equal(perFlag[2], '0/10', `cult banner shows 10 levels (got ${perFlag[2]})`);
 assert.equal(perFlag[3], '0/10', `empire banner shows 10 levels (got ${perFlag[3]})`);
 
+// 1c) 帝国旗用自己的图集帧（黑旗 900），其余三面各自用 325/326/327
+const bannerTiles = await page.evaluate(() => {
+  const scr = window.TakeoverNet.test.gameApp().screenManager.get_topState();
+  const tiles = {};
+  for (let i = 0; i < 4; i++) {
+    const face = scr.choose_.getChildByName('button_start_' + i + '_').getChildByName('face_up');
+    // 旗面可能是动画（帧在它的子位图上），也可能是静态位图（帝国那面）
+    let node = face.getChildAt(0);
+    let tile = null;
+    if (node && node.getTileInfo) { const t = node.getTileInfo(); if (t) tile = t.tileIndex; }
+    if (tile == null && node && node.getChildAt && node.get_numChildren && node.get_numChildren() > 0) {
+      const b = node.getChildAt(0);
+      if (b && b.getTileInfo) { const t = b.getTileInfo(); if (t) tile = t.tileIndex; }
+    }
+    tiles[i] = tile;
+  }
+  return tiles;
+});
+assert.equal(bannerTiles[0], 326, 'duchy banner tile 326');
+assert.equal(bannerTiles[3], 900, `empire banner has its own tile (got ${bannerTiles[3]})`);
+assert.notEqual(bannerTiles[2], bannerTiles[3], 'empire no longer shares the cult banner art');
+
 // 2) 第 4 阵营进入地图：标题、阵营 id、关卡数
 await page.evaluate(() => {
   const scr = window.TakeoverNet.test.gameApp().screenManager.get_topState();
