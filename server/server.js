@@ -3,7 +3,7 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { WebSocketServer } from 'ws';
-import { validateMessage, createRoom, handleMessage, normalizeRoomSeats } from './protocol.js';
+import { validateMessage, createRoom, handleMessage, normalizeRoomSeats, resetRoom, startIfAllReady } from './protocol.js';
 
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript',
@@ -12,7 +12,7 @@ const MIME = {
   '.css': 'text/css',
 };
 
-export function startServer({ rootDir, port = 8080 }) {
+export function startServer({ rootDir, port = 8080, pingIntervalMs = 20000 }) {
   const rootAbs = path.resolve(rootDir);
 
   const httpServer = http.createServer(async (req, res) => {
@@ -37,19 +37,30 @@ export function startServer({ rootDir, port = 8080 }) {
   const ts = () => new Date().toLocaleTimeString('zh-CN', { hour12: false });
   const log = (...a) => console.log(`[${ts()}]`, ...a);
 
-  const broadcastLobby = (room) => {
-    const payload = { type: 'LOBBY', code: room.code, state: room.started ? 'playing' : 'waiting',
-      levelId: room.levelId, hostSide: room.hostSide, seats: room.seats || undefined, scenario: room.scenario || undefined, mapDef: room.mapDef || undefined, levels: room.levels || undefined,
-      players: Array.from(room.clients.values()).map(c => ({ clientId: c.id, name: c.name || '', ready: !!c.ready })) };
+  // single fan-out path for a room: every message to the room goes through
+  // here, so a leave/join mid-lobby can never leave one page with a stale roster
+  const sendToRoom = (room, payload) => {
+    const data = JSON.stringify(payload);
     room.clients.forEach((_, cid) => {
       const target = Array.from(wss.clients).find(c => c.clientId === cid);
-      if (target && target.readyState === 1) target.send(JSON.stringify(payload));
+      if (target && target.readyState === 1) target.send(data);
     });
   };
+
+  const lobbyPayload = (room) => ({ type: 'LOBBY', code: room.code, state: room.started ? 'playing' : 'waiting',
+    levelId: room.levelId, hostSide: room.hostSide, seats: room.seats || undefined, scenario: room.scenario || undefined, mapDef: room.mapDef || undefined, levels: room.levels || undefined,
+    players: Array.from(room.clients.values()).map(c => ({ clientId: c.id, name: c.name || '', ready: !!c.ready })) });
+
+  const broadcastLobby = (room) => sendToRoom(room, lobbyPayload(room));
 
   wss.on('connection', (ws) => {
     let clientId = null;
     let roomId = null;
+    // half-open sockets (dropped wifi, laptop sleep) never fire 'close' on
+    // their own; without this sweep the room keeps a ghost seat and every
+    // lockstep frame waits forever for a tick that will never arrive
+    ws.isAlive = true;
+    ws.on('pong', () => { ws.isAlive = true; });
     log('ws connect (total', wss.clients.size + ')');
 
     ws.on('message', (data) => {
@@ -102,10 +113,7 @@ export function startServer({ rootDir, port = 8080 }) {
               log(`room ${roomId} -> ${payload.type}`,
                 payload.type === 'GAME_START' ? `seed=${payload.seed} level=${payload.levelId} hostSide=${payload.hostSide} clients=[${payload.clients}]` : '');
             }
-            room.clients.forEach((_, cid) => {
-              const target = Array.from(wss.clients).find(c => c.clientId === cid);
-              if (target && target.readyState === 1) target.send(JSON.stringify(payload));
-            });
+            sendToRoom(room, payload);
           };
           ws.clientId = clientId;
           ws.send(JSON.stringify({ type: 'PLAYER_JOINED', clientId, playerCount: room.clients.size }));
@@ -120,7 +128,7 @@ export function startServer({ rootDir, port = 8080 }) {
         }
 
         if (msg.type === 'READY') log(`room ${roomId} READY ${msg.clientId} (${room.clients.size} players, ${room.readyCount + 1} ready)`);
-        handleMessage(room, msg, ws.roomBroadcast);
+        handleMessage(room, msg, ws.roomBroadcast, () => broadcastLobby(room));
         if (msg.type === 'READY') broadcastLobby(room);
       } catch (err) {
         log('ERROR for message', msg && msg.type, err.message);
@@ -130,20 +138,49 @@ export function startServer({ rootDir, port = 8080 }) {
 
     ws.on('close', () => {
       log('ws close', clientId || '(unknown id)', roomId ? `room ${roomId}` : '');
-      if (roomId && rooms.has(roomId)) {
-        const room = rooms.get(roomId);
-        room.clients.delete(clientId);
-        room.readyCount = Math.max(0, room.readyCount - 1);
-        if (room.seats) normalizeRoomSeats(room);
-        if (room.clients.size === 0) { rooms.delete(roomId); log(`room ${roomId} removed (empty)`); }
-        else ws.roomBroadcast && ws.roomBroadcast({ type: 'PLAYER_LEFT', clientId });
+      if (!roomId || !rooms.has(roomId)) return;
+      const room = rooms.get(roomId);
+      const departed = room.clients.get(clientId);
+      room.clients.delete(clientId);
+      // readyCount tracks the ready set, not the socket count: a non-ready
+      // leaver used to decrement it, so the survivors' READY never completed
+      // and the match silently never started
+      if (departed && departed.ready) room.readyCount = Math.max(0, room.readyCount - 1);
+      room.tickBuffer.clear();   // frames buffered for the departed client can never fill
+      if (room.seats) normalizeRoomSeats(room);
+      if (room.clients.size === 0) { rooms.delete(roomId); log(`room ${roomId} removed (empty)`); return; }
+      sendToRoom(room, { type: 'PLAYER_LEFT', clientId });
+      // a 1v1 that lost a player is over: back to waiting, so the survivor can
+      // re-ready instead of sitting in a lockstep that will never advance
+      if (room.started && room.clients.size < 2) {
+        resetRoom(room);
+        log(`room ${roomId} reset after player left mid-match`);
+      } else if (!room.started) {
+        // the survivor may now be the whole ready set — re-evaluate, otherwise
+        // the lobby shows everyone ready while no GAME_START ever fires
+        if (startIfAllReady(room, (p) => sendToRoom(room, p))) log(`room ${roomId} started after a leave`);
       }
+      broadcastLobby(room);
     });
   });
+
+  const keepalive = setInterval(() => {
+    wss.clients.forEach((ws) => {
+      if (ws.isAlive === false) {
+        log('ws keepalive timeout — terminating half-open socket', ws.clientId || '(pre-join)');
+        ws.terminate();
+        return;
+      }
+      ws.isAlive = false;
+      try { ws.ping(); } catch { }
+    });
+  }, pingIntervalMs);
+  keepalive.unref && keepalive.unref();
 
   return new Promise(resolve => httpServer.listen(port, () => resolve({
     httpServer, wss, port: httpServer.address().port,
     close: () => {
+      clearInterval(keepalive);
       wss.clients.forEach(c => c.terminate());
       wss.close();
       httpServer.closeAllConnections && httpServer.closeAllConnections();

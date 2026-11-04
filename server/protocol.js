@@ -78,6 +78,33 @@ export function createRoom(id, mode, code = null) {
   };
 }
 
+// a match starts when every seat in the room is ready. Evaluated on READY *and*
+// after a leave: when a not-ready player drops out the remaining players are
+// suddenly all ready, and the old code only checked on READY — the room then
+// sat there fully ready and never started.
+export function startIfAllReady(room, broadcast) {
+  if (room.started || room.clients.size < 2) return false;
+  if (room.readyCount !== room.clients.size) return false;
+  room.started = true;
+  broadcast({ type: 'GAME_START', seed: room.seed, levelId: room.levelId, hostSide: room.hostSide,
+    seats: room.seats || undefined, scenario: room.scenario || undefined, mapDef: room.mapDef || undefined, companyId: room.companyId,
+    companyXp: room.companyXp, startInMs: 3000, clients: Array.from(room.clients.keys()) });
+  return true;
+}
+
+// back to waiting after a match: the room keeps its level / seats / scenario
+// (so "再来一局" replays the same setup) but drops the finished match's ready
+// state, tick backlog and seed — without this the room stayed `started`
+// forever and every later READY was ignored, so a rematch was impossible
+export function resetRoom(room) {
+  room.started = false;
+  room.readyCount = 0;
+  room.clients.forEach(c => { c.ready = false; });
+  if (room.tickBuffer) room.tickBuffer.clear();
+  room.seed = Math.floor(Math.random() * 1e9);
+  return room;
+}
+
 // seat normalization for the CURRENT player count: p1..pK must each appear
 // exactly once (K = players in the room); every other slot is cpu. Joins
 // convert cpu slots in order; leaves/promotions demote out-of-range tokens.
@@ -103,7 +130,7 @@ export function normalizeRoomSeats(room) {
   return seats;
 }
 
-export function handleMessage(room, msg, broadcast) {
+export function handleMessage(room, msg, broadcast, broadcastLobby) {
   if (msg.type === 'JOIN') {
     room.clients.set(msg.clientId, { id: msg.clientId, ready: false });
     broadcast({ type: 'PLAYER_JOINED', clientId: msg.clientId, playerCount: room.clients.size });
@@ -114,12 +141,7 @@ export function handleMessage(room, msg, broadcast) {
     if (client && !client.ready) {
       client.ready = true;
       room.readyCount++;
-      if (room.readyCount === room.clients.size && room.clients.size >= 2) {
-        room.started = true;
-        broadcast({ type: 'GAME_START', seed: room.seed, levelId: room.levelId, hostSide: room.hostSide,
-          seats: room.seats || undefined, scenario: room.scenario || undefined, mapDef: room.mapDef || undefined, companyId: room.companyId,
-          companyXp: room.companyXp, startInMs: 3000, clients: Array.from(room.clients.keys()) });
-      }
+      startIfAllReady(room, broadcast);
     }
   }
 
@@ -160,7 +182,13 @@ export function handleMessage(room, msg, broadcast) {
     broadcast({ type: 'CHAT', clientId: msg.clientId, text: String(msg.text).slice(0, 200) });
   }
 
-  if (msg.type === 'MATCH_END' && room.started) {
+  if (msg.type === 'MATCH_END') {
+    // relayed even when the room already left `started`: both pages report
+    // their own result, and the later report still needs to reach the peer
     broadcast({ type: 'MATCH_END', clientId: msg.clientId, result: msg.result });
+    if (room.started) {
+      resetRoom(room);
+      if (broadcastLobby) broadcastLobby();
+    }
   }
 }
