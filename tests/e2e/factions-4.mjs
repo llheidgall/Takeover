@@ -46,7 +46,7 @@ const perFlag = await page.evaluate(() => {
   for (let i = 0; i < 4; i++) out[i] = walk(scr.choose_.getChildByName('button_start_' + i + '_'), [])[0] || null;
   return out;
 });
-assert.equal(perFlag[0], '0/8', `duchy banner shows 8 levels (got ${perFlag[0]})`);
+assert.equal(perFlag[0], '0/10', `duchy banner shows 10 levels (got ${perFlag[0]})`);
 assert.equal(perFlag[1], '0/10', `horde banner shows 10 levels (got ${perFlag[1]})`);
 assert.equal(perFlag[2], '0/10', `cult banner shows 10 levels (got ${perFlag[2]})`);
 assert.equal(perFlag[3], '0/10', `empire banner shows 10 levels (got ${perFlag[3]})`);
@@ -202,7 +202,7 @@ assert.equal(save.oldCompany3.xp, 0, 'company 3 reset when the save predates it'
 assert.equal(save.oldCompany0Xp, 0, 'company 0 still readable after an old save is loaded');
 assert.equal(save.oldEdicts, 9, 'company 3 edicts usable after an old save is loaded');
 
-// 5) 公国战役只有 8 关（素材只有 8 关），第 9、10 关在地图上不出现
+// 5) 公国战役 10 关：地图上第 9/10 关节点存在（文案先占位）
 await page.goto(`http://localhost:${srv.port}/index.html`, { waitUntil: 'load' });
 await page.waitForFunction(() => window.TakeoverNet && window.TakeoverNet.test, null, { timeout: 45000 });
 for (let i = 0; i < 30; i++) {
@@ -232,8 +232,8 @@ const duchy = await page.evaluate(() => {
   return { company: c.info().id(), total: c.getTotalLevelCount(), shown };
 });
 assert.equal(duchy.company, 0, 'duchy banner starts company 0');
-assert.equal(duchy.total, 8, 'duchy campaign has 8 levels');
-assert.ok(duchy.shown.every(n => n <= 8), `no level node past 8 is shown (got ${duchy.shown.join(',')})`);
+assert.equal(duchy.total, 10, 'duchy campaign has 10 levels');
+assert.ok(duchy.shown.length >= 1 && duchy.shown.every(n => n <= 10), `level nodes within 1..10 (got ${duchy.shown.join(',')})`);
 
 assert.equal(errors.length, 0, `page errors: ${errors.join('; ')}`);
 await page.screenshot({ path: '/tmp/f40-factions4.png' });

@@ -565,6 +565,7 @@
             <div class="tk-sec-head"><span>战场</span><em class="tk-host-note" hidden>仅房主可选择</em></div>
             <select class="tk-level">${(myLevels() || LEVELS).map(l => `<option value="${l.id}">${l.id + 1}. ${l.name}</option>`).join('')}</select>
             <button class="tk-ed-open-btn tk-ghost" type="button">自定义开局 / 地图编辑器</button>
+            <button class="tk-update-btn tk-ghost" type="button">更新公告</button>
             <div class="tk-seats"></div>
           </section>
 
@@ -629,6 +630,9 @@
     ui.joinCode.oninput = () => { ui.joinCode.value = ui.joinCode.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); };
     ui.joinCode.onkeydown = (e) => { if (e.key === 'Enter') root.querySelector('.tk-join').click(); };
     root.querySelector('.tk-ed-open-btn').onclick = openEditor;
+    root.querySelector('.tk-update-btn').onclick = () => {
+      if (window.showUpdatePopup) window.showUpdatePopup();
+    };
 
     root.querySelector('.tk-create').onclick = () => {
       myName = ui.name.value.trim() || '玩家';

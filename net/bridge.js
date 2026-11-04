@@ -438,6 +438,11 @@ TK.test.nodeOwners = function () {
 TK.test.playerRaceIdx = function () { return TK.level.player().getRace()._hx_index; };
 TK.test.enemyRaceIdx = function () { return TK.level.m_def.enemyPlayers[0].getRace()._hx_index; };
 TK.test.gameApp = function () { return GameApp.instance(); };
+// 节点在画布上的全局坐标（E2E 里点按钮用）
+TK.test.globalPos = function (node) {
+  var p = node.localToGlobal(new openfl_geom_Point(0, 0));
+  return { x: Math.round(p.x), y: Math.round(p.y) };
+};
 // GameApp.gm_ctx_ is a Haxe static (not on the instance), so expose it directly
 TK.test.ctx = function () { return GameApp.gm_ctx_; };
 // [campaign race index, first enemy race index] of a campaign level, without

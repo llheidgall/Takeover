@@ -476,8 +476,9 @@
 #tk-lobby .tk-panel .tk-copy.tk-copy-fail { border-color: rgba(255, 125, 109, 0.6); }
 #tk-lobby .tk-copy.tk-copy-fail .tk-copy-hint { color: var(--tk-err); }
 
-/* 编辑器入口 */
-#tk-lobby .tk-panel .tk-ed-open-btn {
+/* 编辑器入口 / 更新公告 */
+#tk-lobby .tk-panel .tk-ed-open-btn,
+#tk-lobby .tk-panel .tk-update-btn {
   width: 100%;
   margin: 8px 0 2px;
   font-size: 12px;

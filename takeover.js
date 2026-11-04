@@ -22643,7 +22643,11 @@ data_LevelInfo.prototype = {
 					return "乱战"; // Chaos of Battle
 				
 				case 7:
-					return "帝国万岁！"; // Hail the Empire!	
+					return "帝国万岁！";
+				case 8:
+					return "扫荡余孽";
+				case 9:
+					return "加冕" // Hail the Empire!	
 			}		
 			break;
 
@@ -22755,6 +22759,10 @@ data_LevelInfo.prototype = {
 					return "   进攻首都之前，我们必须完成左翼包抄。死灵法师正盘踞在这片雪原，与北方教团厮杀。一击之内，把这两股异端一起歼灭！";
 				case 7:
 					return "   瑞瓦迪斯帝国必须铲除死灵法师，重获新生。新帝国万岁，新皇帝万岁！为了主！";
+				case 8:
+					return "   首都已在眼前，但溃散的死灵法师带着最后的亡灵部队退入旧皇宫。清剿他们，别让黑暗再临。";
+				case 9:
+					return "   加冕的时刻到了。登上皇帝之位，让瑞瓦迪斯重新成为人类世界的灯塔。";
 			}
 			break;
 
@@ -112035,10 +112043,6 @@ progress_CompanyProgress.prototype = $extend(base_BObject.prototype,{
 		if(this.m_levels == null) {
 			return 0;
 		}
-		// 公国的战役素材只有 8 关（原版内容），其余阵营各 10 关
-		if(this.m_info != null && this.m_info.id() == 0) {
-			return 8;
-		}
 		return this.m_levels.length;
 	}
 	,getTotalLevelCount: function() {
@@ -114367,7 +114371,6 @@ ui_StartScr.prototype = $extend(GameScreen.prototype,{
 		this.gm_ctx_.InitSoundPanel(iriysoft_helper_Fwh.GetChildC(this.scr_,["mcSoundBlock"]),0.04,0.04);
 		this.gm_ctx_.music.set_master_volume(0.04);
 		this.gm_ctx_.music.Play(50);
-		window.showUpdatePopup();
 		if(this.show_companies_) {
 			this.ShowChooseWindow();
 		}
@@ -114379,6 +114382,8 @@ ui_StartScr.prototype = $extend(GameScreen.prototype,{
 		window.showUpdatePopup();
 	}
 	,InitUpdateButton: function() {
+		// 更新公告改成手动入口：大厅面板里的「更新公告」按钮（net/lobby.js）。
+		// 这里的开局按钮只做绑定、默认隐藏，避免一进游戏就顶在画面上。
 		try {
 			var update_button_ = iriysoft_helper_Fwh.ButtonInitByName(
 				this.scr_,
@@ -114387,6 +114392,9 @@ ui_StartScr.prototype = $extend(GameScreen.prototype,{
 				this.gm_ctx_.gui_snd,
 				"更新公告 V2.2"
 			  );
+			if(update_button_ != null) {
+				update_button_.set_visible(false);
+			}
 		} catch(e) {
 			console.log("sth went wrong")
 		}
@@ -114403,7 +114411,8 @@ ui_StartScr.prototype = $extend(GameScreen.prototype,{
 	}
 	,InitBlue: function() {
 		var btn = iriysoft_helper_Fwh.ButtonInitByName(this.scr_,"button_start_2_",$bind(this,this.OnStartBlue),this.gm_ctx_.gui_snd);
-		btn.set_enable(GameApp.gm_ctx_.profile.getCompany(0).getAvailableLevelCount() >= 3);
+		// 四个阵营都直接可选，不再要求先通关公国前 3 关
+		btn.set_enable(true);
 		this.InitRankBlock(btn,2);
 	}
 	,InitGreen: function() {
@@ -114412,7 +114421,7 @@ ui_StartScr.prototype = $extend(GameScreen.prototype,{
 	}
 	,InitRed: function() {
 		var btn = iriysoft_helper_Fwh.ButtonInitByName(this.scr_,"button_start_1_",$bind(this,this.OnStartRed),this.gm_ctx_.gui_snd);
-		btn.set_enable(GameApp.gm_ctx_.profile.getCompany(0).getAvailableLevelCount() >= 3);
+		btn.set_enable(true);
 		this.InitRankBlock(btn,1);
 	}
 	,InitEmpire: function() {
@@ -114446,14 +114455,13 @@ ui_StartScr.prototype = $extend(GameScreen.prototype,{
 			if(anim == null) {
 				continue;
 			}
-			var tile = new iriysoft_graphic_atlas_IsfImageTT(3,900,113,207,225,436,false);
+			// 帧 900 是 159x308 的缩小版（图集宽度压在 2048 以内），放大 1.415 倍显示成 225x436
+			var tile = new iriysoft_graphic_atlas_IsfImageTT(3,900,80,146,159,308,false);
 			var bmp = new iriysoft_graphic_IsfBitmapNME(tile);
+			bmp.set_scaleX(1.4150943396226414);
+			bmp.set_scaleY(1.4150943396226414);
 			bmp.set_x(anim.get_x());
 			bmp.set_y(anim.get_y());
-			if(anim.get_scaleX != null) {
-				bmp.set_scaleX(anim.get_scaleX());
-				bmp.set_scaleY(anim.get_scaleY());
-			}
 			face.removeChild(anim);
 			face.addChildAt(bmp,idx);
 		}
@@ -118572,6 +118580,11 @@ TK.test.nodeOwners = function () {
 TK.test.playerRaceIdx = function () { return TK.level.player().getRace()._hx_index; };
 TK.test.enemyRaceIdx = function () { return TK.level.m_def.enemyPlayers[0].getRace()._hx_index; };
 TK.test.gameApp = function () { return GameApp.instance(); };
+// 节点在画布上的全局坐标（E2E 里点按钮用）
+TK.test.globalPos = function (node) {
+  var p = node.localToGlobal(new openfl_geom_Point(0, 0));
+  return { x: Math.round(p.x), y: Math.round(p.y) };
+};
 // GameApp.gm_ctx_ is a Haxe static (not on the instance), so expose it directly
 TK.test.ctx = function () { return GameApp.gm_ctx_; };
 // [campaign race index, first enemy race index] of a campaign level, without
@@ -119294,6 +119307,8 @@ TK.test.getLevelSides = function (levelId) {
 };
 
 } catch (e) { console.warn('[TakeoverNet] bridge disabled:', e); } })();
+
+
 
 
 
