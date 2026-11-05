@@ -114404,6 +114404,10 @@ ui_StartScr.prototype = $extend(GameScreen.prototype,{
 		return this.map_scr_sg_;
 	}
 	,InitRankBlock: function(cont,company_id) {
+		// 旗帜的「悬停态」美术比常态大一圈，鼠标停在旗上时命中判定会反复进出，
+		// 导致按钮在 up/over 之间来回切换——整面旗不停放大缩小，就是用户看到的闪屏。
+		// 这里直接关掉悬停态：状态永远停在 up，画面稳定，点击/音效不受影响。
+		cont.set_disable_over(true);
 		var cmpng = this.gm_ctx_.profile.getCompany(company_id);
 		var completed = cmpng.getCompletedCount();
 		var total = cmpng.getTotalLevelCount();
@@ -114642,7 +114646,25 @@ ui_StartScr.prototype = $extend(GameScreen.prototype,{
 			var stage = openfl_Lib.get_current().stage;
 			var sx = (ev.clientX - r.left) / r.width * stage.stageWidth;
 			var sy = (ev.clientY - r.top) / r.height * stage.stageHeight;
-			top.OnChooseTapAt(sx,sy);
+			// 延后一拍：先让按钮自己的点击处理跑完（同一事件里同步执行），
+			// 若它已经把界面切走了，这里就不要再补一刀，否则会连开两次 ChangeScreen。
+			setTimeout(function(){
+				try {
+					var app2 = GameApp.instance();
+					if(app2 == null || app2.transitionOn) {
+						return;
+					}
+					var top2 = app2.screenManager.get_topState();
+					if(top2 == null || top2.__class__ == null || top2.__class__.__name__ !== "ui.StartScr") {
+						return;
+					}
+					if(top2.choose_ == null || !top2.choose_.get_visible()) {
+						return;
+					}
+					top2.OnChooseTapAt(sx,sy);
+				} catch(e2) {
+				}
+			},0);
 		} catch(e) {
 		}
 	},true);
