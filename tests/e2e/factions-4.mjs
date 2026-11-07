@@ -271,10 +271,11 @@ const crest = await page.evaluate(() => ({
   horde: window.TakeoverNet.test.crestFrame(3),
   cult: window.TakeoverNet.test.crestFrame(4),
 }));
-assert.equal(crest.duchy, 3, '公国 race 2 -> 绿骑士纹章帧 3');
-assert.equal(crest.horde, 1, '部落 race 3 -> 红兽首纹章帧 1');
-assert.equal(crest.cult, 2, '教会 race 4 -> 蓝龙纹章帧 2');
-assert.equal(crest.empire, 4, '帝国 race 1 -> 黑城堡纹章帧 4');
+// CrestSet 实测帧序: 1=空 2=部落红兽首 3=教会蓝龙 4=公国绿盾；帝国走 4 + 黑钟覆盖(帧902)
+assert.equal(crest.duchy, 4, '公国 race 2 -> 绿盾纹章帧 4');
+assert.equal(crest.horde, 2, '部落 race 3 -> 红兽首纹章帧 2');
+assert.equal(crest.cult, 3, '教会 race 4 -> 蓝龙纹章帧 3');
+assert.equal(crest.empire, 4, '帝国 race 1 -> 帧 4 + 黑钟覆盖');
 
 assert.equal(errors.length, 0, `page errors: ${errors.join('; ')}`);
 await page.screenshot({ path: '/tmp/f40-factions4.png' });

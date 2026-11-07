@@ -22520,19 +22520,16 @@ data_CompanyInfo.create = function(_id) {
 	return cmp;
 };
 data_CompanyInfo.getCrestFrameNum = function(_combatantRace) {
-	// CrestSet 动画帧: 1=红兽首(部落) 2=蓝龙(教会) 3=绿骑士(公国) 4=黑城堡(帝国)
+	// CrestSet 渲染帧序(实测): 1=空 2=部落红兽首 3=教会蓝龙 4=公国绿盾(tile172)
+	// 帝国走 4 + 运行时黑钟覆盖(帧902)，见 ApplyEmpireCrestBell
 	switch(_combatantRace._hx_index) {
-	case 1:
-		return 4;   // TheEmpire 帝国 -> 黑城堡
-	case 2:
-		return 3;   // Westaria 公国 -> 绿骑士
 	case 3:
-		return 1;   // TheKhaganate 部落 -> 红兽首
+		return 2;
 	case 4:
-		return 2;   // TheCult 教会 -> 蓝龙
+		return 3;
 	default:
 	}
-	return 1;
+	return 4;
 };
 data_CompanyInfo.prototype = {
 	m_id: null
@@ -22962,128 +22959,89 @@ data_LevelInfo.prototype = {
 				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.TheEmpire,0,0));
 				break;
 			case 1:
-				bonusHorde1.setBonus(17,2);
+				bonusHorde1.setBonus(17,0);
 				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.TheKhaganate,0,0));
 				break;
 			case 2:
 				bonusEmpire1.setBonus(41,1);
-				bonusEmpire1.setBonus(43,1);
 				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.TheEmpire,0,0,bonusEmpire1));
 				break;
 			case 3:
-				bonusHorde1.setBonus(17,2);
-				bonusHorde1.setBonus(20,2);
-				bonusHorde1.setBonus(1,1);
-				bonusHorde1.setBonus(0,1);
-				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.TheKhaganate,0,0,bonusHorde1));
+				bonusEmpire1.setBonus(43,1);
+				bonusEmpire1.setBonus(41,1);
+				bonusEmpire1.setBonus(2,1);
+				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.TheEmpire,0,0,bonusEmpire1));
 				bonusIcedale1.setBonus(29,1);
 				bonusIcedale1.setBonus(0,1);
 				bonusIcedale1.setBonus(2,1);
 				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.TheCult,0,0,bonusIcedale1));
-				bonusEmpire1.setBonus(41,1);
-				bonusEmpire1.setBonus(43,1);
-				bonusEmpire1.setBonus(0,1);
-				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.TheEmpire,0,0,bonusEmpire1));
 				break;
 			case 4:
-				bonusIcedale1.setBonus(29,1);
-				bonusIcedale1.setBonus(0,1);
-				bonusIcedale1.setBonus(2,1);
-				bonusIcedale1.setBonus(1,1);
-				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.TheCult,100,0,bonusIcedale1));
+				bonusEmpire1.setBonus(43,1);
+				bonusEmpire1.setBonus(41,1);
+				bonusEmpire1.setBonus(2,1);
+				bonusEmpire1.setBonus(0,1);
+				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.TheEmpire,0,0,bonusEmpire1));
 				bonusHorde1.setBonus(17,1);
 				bonusHorde1.setBonus(1,1);
 				bonusHorde1.setBonus(20,1);
-				bonusHorde1.setBonus(0,1);
-				bonusHorde1.setBonus(2,1);
-				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.TheKhaganate,100,0,bonusHorde1));
+				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.TheKhaganate,0,0,bonusHorde1));
 				break;
 			case 5:
 				bonusHorde1.setBonus(17,1);
 				bonusHorde1.setBonus(1,1);
 				bonusHorde1.setBonus(20,1);
 				bonusHorde1.setBonus(0,1);
-				bonusHorde1.setBonus(2,1);
-				bonusHorde1.setBonus(21,1);
-				bonusHorde1.setBonus(19,1);
-				bonusHorde1.setBonus(22,1);
-				bonusHorde1.setBonus(23,2);
-				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.TheKhaganate,100,0,bonusHorde1));
+				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.TheKhaganate,0,0,bonusHorde1));
 				break;
 			case 6:
-				bonusHorde1.setBonus(17,1);
-				bonusHorde1.setBonus(1,2);
-				bonusHorde1.setBonus(20,1);
-				bonusHorde1.setBonus(0,1);
-				bonusHorde1.setBonus(2,1);
-				bonusHorde1.setBonus(21,1);
-				bonusHorde1.setBonus(19,1);
-				bonusHorde1.setBonus(22,1);
-				bonusHorde1.setBonus(23,2);
-				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.TheKhaganate,100,0,bonusHorde1));
+				bonusEmpire1.setBonus(43,1);
+				bonusEmpire1.setBonus(41,1);
+				bonusEmpire1.setBonus(2,1);
+				bonusEmpire1.setBonus(0,1);
+				bonusEmpire1.setBonus(25,1);
+				bonusEmpire1.setBonus(4,1);
+				bonusEmpire1.setBonus(3,1);
+				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.TheEmpire,0,0,bonusEmpire1));
 				bonusIcedale1.setBonus(29,1);
 				bonusIcedale1.setBonus(0,1);
-				bonusIcedale1.setBonus(2,2);
+				bonusIcedale1.setBonus(2,1);
 				bonusIcedale1.setBonus(34,1);
 				bonusIcedale1.setBonus(4,1);
-				bonusIcedale1.setBonus(1,1);
-				bonusIcedale1.setBonus(32,1);
-				bonusIcedale1.setBonus(35,1);
-				bonusIcedale1.setBonus(36,1);
-				bonusIcedale1.setBonus(39,5);
-				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.TheCult,200,0,bonusIcedale1));
-				bonusEmpire1.setBonus(41,1);
-				bonusEmpire1.setBonus(43,1);
-				bonusEmpire1.setBonus(0,2);
-				bonusEmpire1.setBonus(2,1);
-				bonusEmpire1.setBonus(4,1);
-				bonusEmpire1.setBonus(1,1);
-				bonusEmpire1.setBonus(7,50);
-				bonusEmpire1.setBonus(13,20);
-				bonusEmpire1.setBonus(16,20);
-				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.TheEmpire,70,0,bonusEmpire1));
+				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.TheCult,0,0,bonusIcedale1));
 				break;
 			case 7:
 				bonusEmpire1.setBonus(43,1);
 				bonusEmpire1.setBonus(41,1);
-				bonusEmpire1.setBonus(0,2);
-				bonusEmpire1.setBonus(1,1);
 				bonusEmpire1.setBonus(2,1);
+				bonusEmpire1.setBonus(0,1);
+				bonusEmpire1.setBonus(25,1);
 				bonusEmpire1.setBonus(4,1);
-				bonusEmpire1.setBonus(7,100);
-				bonusEmpire1.setBonus(13,20);
-				bonusEmpire1.setBonus(16,20);
-				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.TheEmpire,100,5000,bonusEmpire1));
+				bonusEmpire1.setBonus(3,1);
+				bonusEmpire1.setBonus(1,1);
+				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.TheEmpire,0,0,bonusEmpire1));
 				break;
 			case 8:
-				bonusHorde1.setBonus(17,1);
-				bonusHorde1.setBonus(1,2);
-				bonusHorde1.setBonus(20,1);
-				bonusHorde1.setBonus(0,1);
-				bonusHorde1.setBonus(2,1);
-				bonusHorde1.setBonus(21,1);
-				bonusHorde1.setBonus(19,1);
-				bonusHorde1.setBonus(22,1);
-				bonusHorde1.setBonus(23,2);
-				bonusHorde1.setBonus(25,1);
-				bonusHorde1.setBonus(18,1);
-				bonusHorde1.setBonus(24,1);
-				bonusHorde1.setBonus(27,1);
-				bonusHorde1.setBonus(28,1);
-				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.TheKhaganate,100,500,bonusHorde1));
+				bonusEmpire1.setBonus(43,1);
+				bonusEmpire1.setBonus(41,1);
+				bonusEmpire1.setBonus(2,1);
+				bonusEmpire1.setBonus(0,1);
+				bonusEmpire1.setBonus(25,1);
+				bonusEmpire1.setBonus(4,1);
+				bonusEmpire1.setBonus(3,1);
+				bonusEmpire1.setBonus(1,1);
+				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.TheEmpire,0,0,bonusEmpire1));
 				break;
 			case 9:
-				bonusIcedale1.setBonus(29,1);
-				bonusIcedale1.setBonus(0,1);
-				bonusIcedale1.setBonus(2,2);
-				bonusIcedale1.setBonus(34,1);
-				bonusIcedale1.setBonus(4,1);
-				bonusIcedale1.setBonus(1,1);
-				bonusIcedale1.setBonus(32,1);
-				bonusIcedale1.setBonus(35,1);
-				bonusIcedale1.setBonus(36,1);
-				bonusIcedale1.setBonus(39,5);
-				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.TheCult,300,500,bonusIcedale1));
+				bonusEmpire1.setBonus(43,1);
+				bonusEmpire1.setBonus(41,1);
+				bonusEmpire1.setBonus(2,1);
+				bonusEmpire1.setBonus(0,1);
+				bonusEmpire1.setBonus(25,1);
+				bonusEmpire1.setBonus(4,1);
+				bonusEmpire1.setBonus(3,1);
+				bonusEmpire1.setBonus(1,1);
+				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.TheEmpire,0,0,bonusEmpire1));
 				break;
 			}
 			break;
@@ -113788,6 +113746,149 @@ ui_MapScr.prototype = $extend(GameScreen.prototype,{
 	,DestroyPanel: function() {
 		iriysoft_helper_Fwh.RemoveFromParent(this.level_info_panel_);
 	}
+	,ApplyEmpirePanelBust: function(panel) {
+		// 帝国的关卡面板：面板皮肤第 1 帧的人物位是公国骑士（图集已恢复原版），
+		// 这里在同一个位置覆盖皇帝半身像（图集新增帧 901，与 tile 139 同尺寸同锚点）。
+		var findNode = null;
+		findNode = function(o,name) {
+			var n = o.get_numChildren != null ? o.get_numChildren() : 0;
+			var _g = 0;
+			while(_g < n) {
+				var i = _g++;
+				var c = o.getChildAt(i);
+				if(c.get_name != null && c.get_name() == name) {
+					return c;
+				}
+				if(c.get_numChildren != null) {
+					var r = findNode(c,name);
+					if(r != null) {
+						return r;
+					}
+				}
+			}
+			return null;
+		};
+		var mcColor = findNode(panel,"mcColor");
+		if(mcColor == null) {
+			return;
+		}
+		var findBust = null;
+		findBust = function(o) {
+			var n = o.get_numChildren != null ? o.get_numChildren() : 0;
+			var _g = 0;
+			while(_g < n) {
+				var i = _g++;
+				var c = o.getChildAt(i);
+				if(c.getTileInfo != null) {
+					var t = c.getTileInfo();
+					if(t != null && String(t.tileIndex) == "139") {
+						return c;
+					}
+				}
+				if(c.get_numChildren != null) {
+					var r = findBust(c);
+					if(r != null) {
+						return r;
+					}
+				}
+			}
+			return null;
+		};
+		// 可能有多处引用 tile 139（圆形节点 + 站立人物位），全部覆盖
+		var overlays = [];
+		var collect = function(o) {
+			var n = o.get_numChildren != null ? o.get_numChildren() : 0;
+			var _g = 0;
+			while(_g < n) {
+				var i = _g++;
+				var c = o.getChildAt(i);
+				if(c.getTileInfo != null) {
+					var t = c.getTileInfo();
+					if(t != null && String(t.tileIndex) == "139") {
+						overlays.push(c);
+					}
+				}
+				if(c.get_numChildren != null) {
+					collect(c);
+				}
+			}
+		};
+		collect(mcColor);
+		if(overlays.length == 0) {
+			return;
+		}
+		var _g1 = 0;
+		while(_g1 < overlays.length) {
+			var bust = overlays[_g1++];
+			var srcTile = bust.getTileInfo();
+			var clone = Object.create(Object.getPrototypeOf(srcTile));
+			var keys = Object.keys(srcTile);
+			var _g2 = 0;
+			while(_g2 < keys.length) {
+				var k = keys[_g2++];
+				clone[k] = srcTile[k];
+			}
+			clone.tileIndex = "901";
+			var bmp = new iriysoft_graphic_IsfBitmapNME(clone);
+			bmp.set_x(bust.get_x());
+			bmp.set_y(bust.get_y());
+			if(bust.get_scaleX != null) {
+				bmp.set_scaleX(bust.get_scaleX());
+				bmp.set_scaleY(bust.get_scaleY());
+			}
+			var parent = bust.get_parent != null ? bust.get_parent() : bust.parent;
+			if(parent == null) {
+				continue;
+			}
+			parent.addChild(bmp);
+		}
+	}
+	,ApplyEmpireCrestBell: function(panel,path) {
+		// 帝国纹章（黑钟）在图集帧 902（半尺寸）。CrestSet 第 4 帧显示的是公国绿盾(tile172)，
+		// 这里在其位图上叠一层黑钟，利用同一目标矩形自动放大 2 倍。
+		var anim = iriysoft_helper_Fwh.ChildGotoAndStop(panel,path,4);
+		if(anim == null) {
+			return;
+		}
+		var src = null;
+		var n = anim.get_numChildren != null ? anim.get_numChildren() : 0;
+		var _g = 0;
+		while(_g < n) {
+			var i = _g++;
+			var c = anim.getChildAt(i);
+			if(c != null && c.getTileInfo != null) {
+				var t = c.getTileInfo();
+				if(t != null && String(t.tileIndex) == "172") {
+					src = c;
+					break;
+				}
+			}
+		}
+		if(src == null) {
+			return;
+		}
+		var srcTile = src.getTileInfo();
+		var clone = Object.create(Object.getPrototypeOf(srcTile));
+		var keys = Object.keys(srcTile);
+		var _g1 = 0;
+		while(_g1 < keys.length) {
+			var k = keys[_g1++];
+			clone[k] = srcTile[k];
+		}
+		clone.tileIndex = "902";
+		var bmp = new iriysoft_graphic_IsfBitmapNME(clone);
+		bmp.set_x(src.get_x());
+		bmp.set_y(src.get_y());
+		if(src.get_scaleX != null) {
+			bmp.set_scaleX(src.get_scaleX());
+			bmp.set_scaleY(src.get_scaleY());
+		}
+		var parent = src.get_parent != null ? src.get_parent() : src.parent;
+		if(parent == null) {
+			return;
+		}
+		parent.addChild(bmp);
+	}
 	,CreateInfoPanel: function(_posX,_posY,_levelNum) {
 		this.DestroyPanel();
 		var lvlInfo = data_LevelInfo.create(this.gm_ctx_.profile.selectedCompany().info().number(),_levelNum);
@@ -113815,24 +113916,44 @@ ui_MapScr.prototype = $extend(GameScreen.prototype,{
 				child.set_visible(false);
 			}
 		}
-		var colorFrame = this.gm_ctx_.profile.selectedCompany().info().number() + 1;
+		var selCompanyInfo = this.gm_ctx_.profile.selectedCompany().info();
+		var isEmpireRace = selCompanyInfo.getRace()._hx_index == 1;
+		// 面板皮肤 WinLevelPanelRight 只有 3 帧(1公国/2部落/3教会)；帝国用第 1 帧 + 皇帝半身像(帧901)覆盖
+		var colorFrame = isEmpireRace ? 1 : selCompanyInfo.number() + 1;
 		iriysoft_helper_Fwh.ChildGotoAndStop(this.cur_level_info_panel_,["mcColor"],colorFrame);
-		iriysoft_helper_Fwh.ChildGotoAndStop(this.cur_level_info_panel_,["mcRing"],colorFrame);
+		// ring 有 4 帧，第 4 帧是帝国的
+		iriysoft_helper_Fwh.ChildGotoAndStop(this.cur_level_info_panel_,["mcRing"],isEmpireRace ? 4 : colorFrame);
+		if(isEmpireRace) {
+			this.ApplyEmpirePanelBust(this.cur_level_info_panel_);
+		}
 		iriysoft_helper_Fwh.GetChildT(this.cur_level_info_panel_,["mcReward","txtReward"]).set_text(Std.string(this.gm_ctx_.profile.getReward(lvlInfo)));
 		iriysoft_helper_Fwh.GetChildT(this.cur_level_info_panel_,["mcLevelCaption"]).set_text(lvlInfo.getMissionCaption());
 		iriysoft_helper_Fwh.GetChildT(this.cur_level_info_panel_,["mcInfo","txtInfo"]).set_text(lvlInfo.getMissionText());
 		// mcPlayerCrest 是 CrestSet 纹章符号，按玩家种族映射到正确帧（否则公国显示成部落/帝国纹章）
-		iriysoft_helper_Fwh.ChildGotoAndStop(this.cur_level_info_panel_,["mcPlayerCrest"],data_CompanyInfo.getCrestFrameNum(this.gm_ctx_.profile.selectedCompany().info().getRace()));
+		var playerRace = this.gm_ctx_.profile.selectedCompany().info().getRace();
+		iriysoft_helper_Fwh.ChildGotoAndStop(this.cur_level_info_panel_,["mcPlayerCrest"],data_CompanyInfo.getCrestFrameNum(playerRace));
+		if(playerRace._hx_index == 1) {
+			this.ApplyEmpireCrestBell(this.cur_level_info_panel_,["mcPlayerCrest"]);
+		}
 		var enemyPlayers = lvlInfo.createEnemyPlayers();
 		iriysoft_helper_Fwh.ChildGotoAndStop(this.cur_level_info_panel_,["mcEnemyCrest1"],data_CompanyInfo.getCrestFrameNum(enemyPlayers[0].getRace()));
+		if(enemyPlayers[0].getRace()._hx_index == 1) {
+			this.ApplyEmpireCrestBell(this.cur_level_info_panel_,["mcEnemyCrest1"]);
+		}
 		if(enemyPlayers.length > 1) {
 			iriysoft_helper_Fwh.ChildGotoAndStop(this.cur_level_info_panel_,["mcEnemyCrest2"],data_CompanyInfo.getCrestFrameNum(enemyPlayers[1].getRace()));
+			if(enemyPlayers[1].getRace()._hx_index == 1) {
+				this.ApplyEmpireCrestBell(this.cur_level_info_panel_,["mcEnemyCrest2"]);
+			}
 			iriysoft_helper_Fwh.GetChildV(this.cur_level_info_panel_,["mcEnemyCrest2"]).set_visible(true);
 		} else {
 			iriysoft_helper_Fwh.GetChildV(this.cur_level_info_panel_,["mcEnemyCrest2"]).set_visible(false);
 		}
 		if(enemyPlayers.length > 2) {
 			iriysoft_helper_Fwh.ChildGotoAndStop(this.cur_level_info_panel_,["mcEnemyCrest3"],data_CompanyInfo.getCrestFrameNum(enemyPlayers[2].getRace()));
+			if(enemyPlayers[2].getRace()._hx_index == 1) {
+				this.ApplyEmpireCrestBell(this.cur_level_info_panel_,["mcEnemyCrest3"]);
+			}
 			iriysoft_helper_Fwh.GetChildV(this.cur_level_info_panel_,["mcEnemyCrest3"]).set_visible(true);
 		} else {
 			iriysoft_helper_Fwh.GetChildV(this.cur_level_info_panel_,["mcEnemyCrest3"]).set_visible(false);
@@ -118659,7 +118780,7 @@ TK.test.ctx = function () { return GameApp.gm_ctx_; };
 // needing a running battle (createEnemyPlayers burns the shared combatant
 // counter, so restore it like getLevelSides does)
 // 阵营纹章帧映射（CrestSet 动画帧）：race _hx_index -> 帧号
-// 1=帝国->4黑城堡 2=公国->3绿骑士 3=部落->1红兽首 4=教会->2蓝龙
+// 实测帧序: 1=空 2=部落红兽首 3=教会蓝龙 4=公国绿盾；帝国=4+黑钟覆盖(902)
 TK.test.crestFrame = function (raceIdx) {
   return data_CompanyInfo.getCrestFrameNum({ _hx_index: raceIdx });
 };
@@ -119380,6 +119501,8 @@ TK.test.getLevelSides = function (levelId) {
 };
 
 } catch (e) { console.warn('[TakeoverNet] bridge disabled:', e); } })();
+
+
 
 
 
