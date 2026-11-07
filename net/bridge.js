@@ -448,6 +448,11 @@ TK.test.ctx = function () { return GameApp.gm_ctx_; };
 // [campaign race index, first enemy race index] of a campaign level, without
 // needing a running battle (createEnemyPlayers burns the shared combatant
 // counter, so restore it like getLevelSides does)
+// 阵营纹章帧映射（CrestSet 动画帧）：race _hx_index -> 帧号
+// 1=帝国->4黑城堡 2=公国->3绿骑士 3=部落->1红兽首 4=教会->2蓝龙
+TK.test.crestFrame = function (raceIdx) {
+  return data_CompanyInfo.getCrestFrameNum({ _hx_index: raceIdx });
+};
 TK.test.levelRaces = function (cid, num) {
   var counters = base_UniqueDescription.m_allIndexCounters;
   var saved = counters ? counters.h['cmbtnt'] : undefined;

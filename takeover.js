@@ -22543,13 +22543,16 @@ data_CompanyInfo.create = function(_id) {
 	return cmp;
 };
 data_CompanyInfo.getCrestFrameNum = function(_combatantRace) {
+	// CrestSet 动画帧: 1=红兽首(部落) 2=蓝龙(教会) 3=绿骑士(公国) 4=黑城堡(帝国)
 	switch(_combatantRace._hx_index) {
 	case 1:
-		return 4;
+		return 4;   // TheEmpire 帝国 -> 黑城堡
+	case 2:
+		return 3;   // Westaria 公国 -> 绿骑士
 	case 3:
-		return 2;
+		return 1;   // TheKhaganate 部落 -> 红兽首
 	case 4:
-		return 3;
+		return 2;   // TheCult 教会 -> 蓝龙
 	default:
 	}
 	return 1;
@@ -113846,7 +113849,8 @@ ui_MapScr.prototype = $extend(GameScreen.prototype,{
 		iriysoft_helper_Fwh.GetChildT(this.cur_level_info_panel_,["mcReward","txtReward"]).set_text(Std.string(this.gm_ctx_.profile.getReward(lvlInfo)));
 		iriysoft_helper_Fwh.GetChildT(this.cur_level_info_panel_,["mcLevelCaption"]).set_text(lvlInfo.getMissionCaption());
 		iriysoft_helper_Fwh.GetChildT(this.cur_level_info_panel_,["mcInfo","txtInfo"]).set_text(lvlInfo.getMissionText());
-		iriysoft_helper_Fwh.ChildGotoAndStop(this.cur_level_info_panel_,["mcPlayerCrest"],colorFrame);
+		// mcPlayerCrest 是 CrestSet 纹章符号，按玩家种族映射到正确帧（否则公国显示成部落/帝国纹章）
+		iriysoft_helper_Fwh.ChildGotoAndStop(this.cur_level_info_panel_,["mcPlayerCrest"],data_CompanyInfo.getCrestFrameNum(this.gm_ctx_.profile.selectedCompany().info().getRace()));
 		var enemyPlayers = lvlInfo.createEnemyPlayers();
 		iriysoft_helper_Fwh.ChildGotoAndStop(this.cur_level_info_panel_,["mcEnemyCrest1"],data_CompanyInfo.getCrestFrameNum(enemyPlayers[0].getRace()));
 		if(enemyPlayers.length > 1) {
@@ -118691,6 +118695,11 @@ TK.test.ctx = function () { return GameApp.gm_ctx_; };
 // [campaign race index, first enemy race index] of a campaign level, without
 // needing a running battle (createEnemyPlayers burns the shared combatant
 // counter, so restore it like getLevelSides does)
+// 阵营纹章帧映射（CrestSet 动画帧）：race _hx_index -> 帧号
+// 1=帝国->4黑城堡 2=公国->3绿骑士 3=部落->1红兽首 4=教会->2蓝龙
+TK.test.crestFrame = function (raceIdx) {
+  return data_CompanyInfo.getCrestFrameNum({ _hx_index: raceIdx });
+};
 TK.test.levelRaces = function (cid, num) {
   var counters = base_UniqueDescription.m_allIndexCounters;
   var saved = counters ? counters.h['cmbtnt'] : undefined;
@@ -119408,6 +119417,8 @@ TK.test.getLevelSides = function (levelId) {
 };
 
 } catch (e) { console.warn('[TakeoverNet] bridge disabled:', e); } })();
+
+
 
 
 
