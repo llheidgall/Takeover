@@ -14163,26 +14163,7 @@ WindowController.prototype = $extend(iriysoft_core_templates_BaseObject.prototyp
 		var win;
 		var winInfo = new hud_CurWindowInfo(_node);
 		if(this.ref_level.checkPlayerControll(_cmbtn.description) == false) {
-			var raceName = battle_CombotantData.getCombotantName(_cmbtn.getRace());
-			var raceNameInChinese;
-			// switch to Chinese
-			switch (raceName) {
-				case "Rivadis Empire":
-					raceNameInChinese = "瑞瓦迪斯帝国";
-					break;
-				case "Duchy of Westaria":
-					raceNameInChinese = "西利亚公国";
-					break;
-				case "Crimson Horde":
-					raceNameInChinese = "卡瑞米森部落";
-					break;
-				case "Icedales Cult":
-					raceNameInChinese = "艾斯得雷教会";
-					break;
-				case "n/a":
-					raceName = "无";
-					break;
-			}
+			var raceNameInChinese = battle_CombotantData.getCombotantNameChinese(_cmbtn.getRace());
 			var text = "它属于<br>" + raceNameInChinese + ".<br>我们必须占领它!";
 			win = this.constructEnemyWindow(_node,_node.panelCenter().getCopy(),text);
 		} else {
@@ -14214,26 +14195,7 @@ WindowController.prototype = $extend(iriysoft_core_templates_BaseObject.prototyp
 		var win;
 		if(this.ref_level.checkPlayerControll(_cmbtn.description) == false) {
 			var text;
-			var raceName = battle_CombotantData.getCombotantName(_cmbtn.getRace());
-			var raceNameInChinese;
-			// switch to Chinese
-			switch (raceName) {
-				case "Rivadis Empire":
-					raceNameInChinese = "瑞瓦迪斯帝国";
-					break;
-				case "Duchy of Westaria":
-					raceNameInChinese = "西利亚公国";
-					break;
-				case "Crimson Horde":
-					raceNameInChinese = "卡瑞米森部落";
-					break;
-				case "Icedales Cult":
-					raceNameInChinese = "艾斯得雷教会";
-					break;
-				case "n/a":
-					raceName = "无";
-					break;
-			}
+			var raceNameInChinese = battle_CombotantData.getCombotantNameChinese(_cmbtn.getRace());
 			if(_node.getType() == level_SupplyBuildingType.Empty) {
 				text = "它属于<br>" + raceNameInChinese + ".<br>你不能在这里建造.";
 			} else {
@@ -16045,6 +16007,21 @@ battle_CombotantData.getCombotantName = function(_race) {
 		return "Icedales Cult";
 	case 5:
 		return "n/a";
+	}
+};
+battle_CombotantData.getCombotantNameChinese = function(_race) {
+	// 统一的中文阵营名映射（四个阵营对称），供 UI 各处复用
+	switch(_race._hx_index) {
+	case 1:
+		return "瑞瓦迪斯帝国";
+	case 2:
+		return "西利亚公国";
+	case 3:
+		return "卡瑞米森部落";
+	case 4:
+		return "艾斯得雷教会";
+	default:
+		return "无";
 	}
 };
 battle_CombotantData.getLocationVeiwIndex = function(_race) {
@@ -111943,14 +111920,10 @@ progress_CompanyProgress.prototype = $extend(base_BObject.prototype,{
 		this.serializeSkillSetBlock(_data);
 	}
 	,createPlayer: function(_levelInfo) {
+		// 四阵营对称：起始资源一致，不再给某个阵营额外的新手福利
 		var pl = new battle_CombotantData(new battle_CombotantDescription(),this.info().getRace(),this.raceEdicts().createBonuses());
 		pl.addGold(250);
 		pl.addMana(100);
-		if(_levelInfo.companyId() == 0) {
-			if(_levelInfo.levelNum() == 1) {
-				pl.addGold(300);
-			}
-		}
 		return pl;
 	}
 	,getTotalSkillPoints: function() {
@@ -113748,6 +113721,8 @@ ui_MapScr.prototype = $extend(GameScreen.prototype,{
 		this.InitLayout();
 		switch(this.gm_ctx_.company_id) {
 		case 0:
+		case 3:
+			// 帝国(3)复用公国(0)的地图美术（素材限制）
 			this.InitGreenButtons();
 			break;
 		case 1:
@@ -113756,14 +113731,11 @@ ui_MapScr.prototype = $extend(GameScreen.prototype,{
 		case 2:
 			this.InitBlueButtons();
 			break;
-		case 3:
-			this.InitGreenButtons();
-			// 帝国复用公国的地图，但战役标题要换成自己的
-			try {
-				iriysoft_helper_Fwh.GetChildT(this.main_l_,["map_scenario_green_","txtCampaignName"]).set_text("瑞瓦迪斯战役");
-			} catch(e) {
-			}
-			break;
+		}
+		// 战役标题按阵营设置（帝国地图与公国相同，但标题是自己的）
+		try {
+			iriysoft_helper_Fwh.GetChildT(this.main_l_,[this.campaignScenarioName(),"txtCampaignName"]).set_text(this.campaignTitle());
+		} catch(e) {
 		}
 		this.InitTerrirtories();
 		iriysoft_helper_Fwh.ButtonInitByName(this.scr_,"button_edicts_",$bind(this,this.OnEdicts),this.gm_ctx_.gui_snd,"条令");
@@ -113874,10 +113846,33 @@ ui_MapScr.prototype = $extend(GameScreen.prototype,{
 	,OnBack: function(_) {
 		this.start_scr_sg_.emit();
 	}
+	,campaignScenarioName: function() {
+		// 阵营 -> 地图场景名。四阵营对称：公国/部落/教会各有独立地图，
+		// 帝国(3)复用公国(0)的地图美术（素材限制，见 docs 8.x）。
+		switch(this.gm_ctx_.company_id) {
+		case 0: return "map_scenario_green_";
+		case 1: return "map_scenario_red_";
+		case 2: return "map_scenario_blue_";
+		case 3: return "map_scenario_green_";
+		}
+		return "map_scenario_green_";
+	}
+	,campaignTitle: function() {
+		// 阵营 -> 战役标题。帝国复用公国地图，但标题是自己的。
+		switch(this.gm_ctx_.company_id) {
+		case 0: return "西利亚公国战役";
+		case 1: return "卡瑞米森战役";
+		case 2: return "艾斯得雷战役";
+		case 3: return "瑞瓦迪斯战役";
+		}
+		return "西利亚公国战役";
+	}
 	,InitTerrirtories: function() {
 		var territory = null;
 		switch(this.gm_ctx_.company_id) {
 		case 0:
+		case 3:
+			// 帝国(3)沿用公国(0)的领土数据（素材限制）
 			territory = this.green_territory_colors_;
 			break;
 		case 1:
@@ -113885,10 +113880,6 @@ ui_MapScr.prototype = $extend(GameScreen.prototype,{
 			break;
 		case 2:
 			territory = this.blue_territory_colors_;
-			break;
-		case 3:
-			// 帝国沿用公国的地图与领土数据
-			territory = this.green_territory_colors_;
 			break;
 		}
 		var add = this.gm_ctx_.profile.selectedCompany().isLastLevelComplete() ? 0 : 1;
@@ -113916,22 +113907,7 @@ ui_MapScr.prototype = $extend(GameScreen.prototype,{
 		this.edicts_scr_sg_.emit();
 	}
 	,InitButton: function(level) {
-		var scenario_s = null;
-		switch(this.gm_ctx_.company_id) {
-		case 0:
-			scenario_s = "map_scenario_green_";
-			break;
-		case 1:
-			scenario_s = "map_scenario_red_";
-			break;
-		case 2:
-			scenario_s = "map_scenario_blue_";
-			break;
-		case 3:
-			// 帝国的 10 关复用公国的地图美术，所以地图界面直接用绿色场景
-			scenario_s = "map_scenario_green_";
-			break;
-		}
+		var scenario_s = this.campaignScenarioName();
 		var sel_comp = this.gm_ctx_.profile.selectedCompany();
 		var btn = iriysoft_helper_Fwh.GetChildB(this.main_l_,[scenario_s,"button_level" + level + "_"]);
 		if(btn == null) {
@@ -114420,23 +114396,28 @@ ui_StartScr.prototype = $extend(GameScreen.prototype,{
 	}
 	,InitBlue: function() {
 		var btn = iriysoft_helper_Fwh.ButtonInitByName(this.scr_,"button_start_2_",$bind(this,this.OnStartBlue),this.gm_ctx_.gui_snd);
-		// 四个阵营都直接可选，不再要求先通关公国前 3 关
-		btn.set_enable(true);
-		this.InitRankBlock(btn,2);
+		this.InitCompanyButton(btn,2,null);
 	}
 	,InitGreen: function() {
 		var btn = iriysoft_helper_Fwh.ButtonInitByName(this.scr_,"button_start_0_",$bind(this,this.OnStartGreen),this.gm_ctx_.gui_snd);
-		this.InitRankBlock(btn,0);
+		this.InitCompanyButton(btn,0,null);
 	}
 	,InitRed: function() {
 		var btn = iriysoft_helper_Fwh.ButtonInitByName(this.scr_,"button_start_1_",$bind(this,this.OnStartRed),this.gm_ctx_.gui_snd);
-		btn.set_enable(true);
-		this.InitRankBlock(btn,1);
+		this.InitCompanyButton(btn,1,null);
 	}
 	,InitEmpire: function() {
 		var btn = iriysoft_helper_Fwh.ButtonInitByName(this.scr_,"button_start_3_",$bind(this,this.OnStartEmpire),this.gm_ctx_.gui_snd);
-		this.InitRankBlock(btn,3);
-		this.ApplyEmpireBanner(btn);
+		this.InitCompanyButton(btn,3,$bind(this,this.ApplyEmpireBanner));
+	}
+	,InitCompanyButton: function(btn,company_id,extra) {
+		// 四阵营对称：都直接可选（不再要求先通关别的阵营），绑定各自的进度块；
+		// 帝国额外用黑旗帧替换旗面（extra 回调）
+		btn.set_enable(true);
+		this.InitRankBlock(btn,company_id);
+		if(extra != null) {
+			extra(btn);
+		}
 	}
 	,ApplyEmpireBanner: function(btn) {
 		// 帝国用自己的旗帜符号：图集里新增的帧 900（黑旗），锚点与公国旗一致。
@@ -114502,15 +114483,7 @@ ui_StartScr.prototype = $extend(GameScreen.prototype,{
 			var bh = btn.get_height();
 			if(lx >= bx && lx <= bx + bw && ly >= by && ly <= by + bh) {
 				this.m_lastPickAt_ = now;
-				if(i == 0) {
-					this.OnStartGreen(btn);
-				} else if(i == 1) {
-					this.OnStartRed(btn);
-				} else if(i == 2) {
-					this.OnStartBlue(btn);
-				} else {
-					this.OnStartEmpire(btn);
-				}
+				this.OnStartCompany(i,btn);
 				return;
 			}
 		}
@@ -114555,24 +114528,14 @@ ui_StartScr.prototype = $extend(GameScreen.prototype,{
 		this.move_layout_.addItem(this.WrapLayoutItem(iriysoft_helper_Fwh.GetChildC(this.scr_,["mcSoundBlock"]),layout_LayoutType.TOP,layout_LayoutType.RIGHT),true,true,false);
 		this.move_layout_.addItem(this.WrapLayoutItemN(this.scr_,"version_",layout_LayoutType.BOTTOM,layout_LayoutType.RIGHT),true,true,false);
 	}
-	,OnStartGreen: function(b) {
+	,OnStartGreen: function(b) { this.OnStartCompany(0,b); }
+	,OnStartRed: function(b) { this.OnStartCompany(1,b); }
+	,OnStartBlue: function(b) { this.OnStartCompany(2,b); }
+	,OnStartEmpire: function(b) { this.OnStartCompany(3,b); }
+	,OnStartCompany: function(company_id,b) {
+		// 四阵营对称：选中阵营 -> 写入 company_id -> 切到地图界面
 		iriysoft_helper_Fwh.CancelEventRecursive(b);
-		this.gm_ctx_.company_id = 0;
-		this.map_scr_sg_.emit();
-	}
-	,OnStartRed: function(b) {
-		iriysoft_helper_Fwh.CancelEventRecursive(b);
-		this.gm_ctx_.company_id = 1;
-		this.map_scr_sg_.emit();
-	}
-	,OnStartBlue: function(b) {
-		iriysoft_helper_Fwh.CancelEventRecursive(b);
-		this.gm_ctx_.company_id = 2;
-		this.map_scr_sg_.emit();
-	}
-	,OnStartEmpire: function(b) {
-		iriysoft_helper_Fwh.CancelEventRecursive(b);
-		this.gm_ctx_.company_id = 3;
+		this.gm_ctx_.company_id = company_id;
 		this.map_scr_sg_.emit();
 	}
 	,customDispose: function() {
