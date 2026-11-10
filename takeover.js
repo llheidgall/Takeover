@@ -41903,6 +41903,28 @@ level_LevelLand.prototype = $extend(iriysoft_core_templates_DisposableObject.pro
 			landID = i;
 			this.updateLandObjectsView(mcLevel,landID,this.m_def.locationData[i]);
 		}
+		// 帝国(第4阵营)：关卡地形数据只有公国绿色版（31-40 无专属地形），
+		// 但每个地貌块动画都是 4 帧色组（1沙/2草/3雪/4岩）——帧4是原版
+		// 预留的帝国黑岩版。这里把全部 4 帧地貌动画切到帧4，公国等其余
+		// 阵营不受影响。
+		if(GameApp.gm_ctx_ != null && GameApp.gm_ctx_.company_id == 3) {
+			var walkLand = null;
+			walkLand = function(o) {
+				if(o == null) {
+					return;
+				}
+				if(o.__class__ != null && o.__class__.__name__ === "iriysoft.graphic.IsfRasterAnimationNME" && o.m_totalFrame == 4) {
+					o.gotoFrame(4);
+					o.stop();
+				}
+				var n = o.get_numChildren != null ? o.get_numChildren() : 0;
+				var _g2 = 0;
+				while(_g2 < n) {
+					walkLand(o.getChildAt(_g2++));
+				}
+			};
+			walkLand(mcLevel);
+		}
 	}
 	,updateLandObjectsView: function(_mapContent,_landID,_typeID) {
 		var layerNames = ["mcArea","mcRoads"];
