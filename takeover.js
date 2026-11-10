@@ -22714,32 +22714,32 @@ data_LevelInfo.prototype = {
 		case 0:
 			switch(this.m_levelNum) {
 				case 0:
-					return "帝国再临"; // Enemy At The Gate
+					return "兵临城下"; // Enemy At The Gate
 
 				case 1:
-					return "复仇"; // Havoc
+					return "浩劫降临"; // Havoc
 
 				case 2:
-					return "进军大陆"; // A Swift Thrust
+					return "雷霆一击"; // A Swift Thrust
 
 				case 3:
-					return "清除叛徒"; // A New Rival
+					return "新的对手"; // A New Rival
 
 				case 4:
 					return "西港风暴"; // Storm Of Westport
 
 				case 5:
-					return "帝国之域"; // It's Our Land
+					return "故土"; // It's Our Land
 
 				case 6:
-					return "血战到底"; // Chaos of Battle
+					return "乱战"; // Chaos of Battle
 
 				case 7:
-					return "亡灵帝国的重生！"; // Hail the Empire!
+					return "帝国万岁！";
 				case 8:
-					return "追击余孽";
+					return "扫荡余孽";
 				case 9:
-					return "最后一战"
+					return "加冕" // Hail the Empire!
 			}
 			break;
 
@@ -22836,32 +22836,25 @@ data_LevelInfo.prototype = {
 		case 0:
 			switch(this.m_levelNum) {
 				case 0:
-					return "   亡灵帝国再次起兵北方荒原，势要夺回所有曾经属于自己的领土，可敌人就在门前， 帝国必须摧毁他们";
-
+					return "   西利亚公国坐落于西部群岛，向来远离大陆的纷争。可如今，战火已经烧到了家门口。";
 				case 1:
-					return "   深红部族曾在古代被帝国镇压，但他们从未真正屈服。如今他们掀起混乱，是时候收拾他们了。";
-
+					return "   猩红部族在远古被帝国征服，却从未真正屈服。浩劫笼罩着瑞瓦迪斯，而这些蛮族正试图夺取我们的土地。";
 				case 2:
-					return "   我们奉亡灵之主之名对逆贼发动讨伐。西港城防御坚固，难以正面攻破，但我们可用少量部队抢占桥头堡，为帝国进军大陆铺路。";
-
+					return "   我们以主之名向污秽开战。西港城防坚固，正面强攻难以得手；但我们可用小股部队抢占桥头堡，为进军大陆铺路。";
 				case 3:
-					return "   必须切断西港与首都之间的联系。但侦察兵报告，来自北方的叛军出现在此，并使用禁忌魔法。他们必须被一并清除！";
-
+					return "   必须切断西港与首都之间的联系。但侦察兵报告，北方叛军已出现在那里，并在修习禁忌魔法。我们的职责是把他们连同死灵法师一并铲除！";
 				case 4:
-					return "   亡灵帝国军在大陆上已被迫分兵两线迎敌，如今又必须面对部族的侵袭！唯一的出路就是攻下西港，确保增援能够顺利抵达前线。";
-
+					return "   我们在大陆上的军队如今被迫两线作战，还要应付部族的侵袭！唯一的出路是攻下西港，确保援军能顺利抵达前线。";
 				case 5:
-					return "   深红部族仍在西岸威胁帝国。此地承载着亡灵之主赐予我们的权柄——我们必须将他们彻底驱逐！";
-
+					return "   部族仍在西岸威胁我们。就让我们把主赐予我们的土地上，把他们彻底清理干净！";
 				case 6:
-					return "   在袭击首都前，我们必须完成左翼包抄。在这片冰雪之地，深红部落正与北方教团交战。是时候一举歼灭这两个异端势力了！";
-
+					return "   进攻首都之前，我们必须完成左翼包抄。死灵法师正盘踞在这片雪原，与北方教团厮杀。一击之内，把这两股异端一起歼灭！";
 				case 7:
-					return "   瑞瓦迪斯帝国必须夺回曾经被占领的首都并再次崛起。向新帝国致敬，向新皇帝致敬！为了亡灵之主！";
+					return "   瑞瓦迪斯帝国必须铲除死灵法师，重获新生。新帝国万岁，新皇帝万岁！为了主！";
 				case 8:
-					return "   帝国的军队必须抓捕剩余的部落残军并将他们转化为亡灵大军，以备与北境神教的决战";
+					return "   首都已在眼前，但溃散的死灵法师带着最后的亡灵部队退入旧皇宫。清剿他们，别让黑暗再临。";
 				case 9:
-					return "   与神教决一死战的时刻已经来临，让亡灵的黑暗魔法再度统治这个世界！";
+					return "   加冕的时刻到了。登上皇帝之位，让瑞瓦迪斯重新成为人类世界的灯塔。";
 			}
 			break;
 
@@ -42156,6 +42149,12 @@ level_LevelParser.prototype = {
 		var levelLandClass = "Level" + _levelNum + "Class";
 		var levelMarkerClass = "Level" + _levelNum + "GraphMarkersClass";
 		this.m_graphMarkers = Hlp.FromLevelsC(levelMarkerClass);
+		// 关卡归属数据的烘焙视角：Level1-30 全部按「玩家=紫色帝国」标记
+		// （原版只有一个战役）。绿旗公司(0, 西利亚公国)的视角应反转——
+		// 玩家拥有绿色城堡，亡灵帝国(紫)是入侵方；黑旗公司(3)保持原视角。
+		if(GameApp.gm_ctx_ != null && GameApp.gm_ctx_.company_id == 0) {
+			this.swapMarkerColors(this.m_graphMarkers);
+		}
 		this.parse(this.m_graphMarkers);
 		var def = new level_LevelLandDef();
 		def.levelLandMovieClass = levelLandClass;
@@ -42166,6 +42165,33 @@ level_LevelParser.prototype = {
 		this.m_level.updateCombotantsBuildingStat();
 		this.m_level.createAllLayersView();
 		this.m_level.createPrecalculatedDataForAllKeyNodes();
+	}
+	,swapMarkerColors: function(_marker) {
+		// 紫色(帝国) <-> 绿色(西利亚) 节点互换：绿旗公司(0)的关卡数据是
+		// 原版「玩家=帝国」的烘焙视角，反转让公国玩家拥有公国绿堡、
+		// 亡灵黑塔成为敌军。地貌 view 与城堡 sprite 都由 class_name 推导，
+		// 互换后自动正确。
+		var n = _marker.get_numChildren != null ? _marker.get_numChildren() : 0;
+		var _g = 0;
+		while(_g < n) {
+			var i = _g++;
+			var c = _marker.getChildAt(i);
+			if(c == null) {
+				continue;
+			}
+			var ud = c.userData;
+			if(ud != null && ud.ui_creator_class_name_ != null) {
+				var cn = ud.ui_creator_class_name_;
+				if(cn.indexOf("Purple") >= 0) {
+					ud.ui_creator_class_name_ = cn.split("Purple").join("Green");
+				} else if(cn.indexOf("Green") >= 0) {
+					ud.ui_creator_class_name_ = cn.split("Green").join("Purple");
+				}
+			}
+			if(c.get_numChildren != null && c.get_numChildren() > 0) {
+				this.swapMarkerColors(c);
+			}
+		}
 	}
 	,parse: function(_graphMarkers) {
 		var _g = 0;
@@ -114202,15 +114228,14 @@ ui_MapScr.prototype = $extend(GameScreen.prototype,{
 		return "map_scenario_green_";
 	}
 	,campaignTitle: function() {
-		// 阵营 -> 战役标题。绿旗战役按初版叫「瑞瓦迪斯战役」（mod 原文）；
-		// 帝国(3)复用公国地图，但标题是自己的。
+		// 阵营 -> 战役标题。帝国(3)复用公国地图，但标题是自己的。
 		switch(this.gm_ctx_.company_id) {
-		case 0: return "瑞瓦迪斯战役";
+		case 0: return "西利亚公国战役";
 		case 1: return "卡瑞米森战役";
 		case 2: return "艾斯得雷战役";
 		case 3: return "黑暗帝国战役";
 		}
-		return "瑞瓦迪斯战役";
+		return "西利亚公国战役";
 	}
 	,InitTerrirtories: function() {
 		var territory = null;
@@ -115042,6 +115067,41 @@ ui_TutorialWnd.prototype = {
 		}
 		this.GotoAndStop(1);
 		iriysoft_helper_Fwh.GetChildC(this.ref_helpWindow,["mcPanel"]).addChild(this.m_mcTutoriatText);
+		this.applyCompanyTextOverride();
+	}
+	,applyCompanyTextOverride: function() {
+		// screens_data 内置的教程文案是初版「玩家=亡灵帝国」视角（皇帝陛下）；
+		// 绿旗公司(0, 西利亚公国)的教程用公国视角文案——与归属翻转
+		// （公国玩家拥有绿堡、亡灵黑塔是敌军）配套。
+		if(GameApp.gm_ctx_ == null || GameApp.gm_ctx_.company_id != 0) {
+			return;
+		}
+		var override = {
+			"_1": "公爵大人！邻近的要塞被亡灵夺走了！\r我们必须保卫公国的神圣城堡\r\r请点击城堡\r"
+			,"_2": "训练有素的公国军队已经准备就绪\r点击按钮来招募您的第一批部队。"
+			,"_4": "亡灵部队正在行进，公爵大人！\r\r拖动公国战士的图标去攻击他们！\r"
+			,"_5": "万岁！我们恢复了秩序，公爵大人\r现在您会持续获得金币。用它来招募卫兵和弓箭手\r\r不幸的是，一座城堡无法供养超过 2 支小队。\r但如果您夺下这座城镇，您就能招募更多小队。\r"
+			,"_6": "这是一场辉煌的战斗，公爵大人！\r现在最好让您的部队在城镇中停留一段时间，以便他们 \r恢复城镇并补充小队兵力。\r\r之后，把敌人从北方的城堡中赶出去。\r"
+		};
+		var n = this.m_mcTutoriatText.get_numChildren();
+		var _g = 0;
+		while(_g < n) {
+			var i = _g++;
+			var step = this.m_mcTutoriatText.getChildAt(i);
+			var stepName = step.get_name();
+			if(!override.hasOwnProperty(stepName)) {
+				continue;
+			}
+			var cn = step.get_numChildren();
+			var _g1 = 0;
+			while(_g1 < cn) {
+				var j = _g1++;
+				var txt = step.getChildAt(j);
+				if(txt != null && txt.set_text != null) {
+					txt.set_text(override[stepName]);
+				}
+			}
+		}
 	}
 	,GotoAndStop: function(f) {
 		var _g = 0;
