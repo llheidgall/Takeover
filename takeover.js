@@ -113695,6 +113695,7 @@ ui_MapScr.prototype = $extend(GameScreen.prototype,{
 			iriysoft_helper_Fwh.GetChildT(this.main_l_,[this.campaignScenarioName(),"txtCampaignName"]).set_text(this.campaignTitle());
 		} catch(e) {
 		}
+		this.ApplyMapCrest();
 		this.InitTerrirtories();
 		iriysoft_helper_Fwh.ButtonInitByName(this.scr_,"button_edicts_",$bind(this,this.OnEdicts),this.gm_ctx_.gui_snd,"条令");
 		iriysoft_helper_Fwh.ButtonInitByName(this.scr_,"button_back_",$bind(this,this.OnBack),this.gm_ctx_.gui_snd,"退出");
@@ -113842,6 +113843,63 @@ ui_MapScr.prototype = $extend(GameScreen.prototype,{
 			}
 			parent.addChild(bmp);
 		}
+	}
+	,ApplyMapCrest: function() {
+		// 地图左上角的战役徽章：原版美术（tile 438 银色骷髅徽）三个战役共用一个符号源，
+		// 这里按阵营换成各自的纹章——公国=绿盾(tile172)、帝国=黑钟(帧902)；
+		// 部落/教会的地图用的是自己符号(CrestDzhaskaria/CrestBlizzarddale)，不动。
+		var race = this.gm_ctx_.profile.selectedCompany().info().getRace()._hx_index;
+		if(race == 3 || race == 4) {
+			return;
+		}
+		var group = this.main_l_.getChildByName(this.campaignScenarioName());
+		if(group == null) {
+			return;
+		}
+		var found = null;
+		var walk = null;
+		walk = function(o,d) {
+			if(found != null || d > 6 || o == null) {
+				return;
+			}
+			var n = o.get_numChildren != null ? o.get_numChildren() : 0;
+			var _g = 0;
+			while(_g < n) {
+				var i = _g++;
+				var c = o.getChildAt(i);
+				if(c == null) {
+					continue;
+				}
+				if(c.__class__ != null && c.__class__.__name__ === "iriysoft.graphic.IsfRasterAnimationNME" && c.animTarget != null) {
+					var t = null;
+					try {
+						t = c.animTarget.getTileInfo != null ? c.animTarget.getTileInfo() : null;
+					} catch(e) {
+					}
+					if(t != null && String(t.tileIndex) == "438") {
+						found = c;
+						return;
+					}
+				}
+				if(c.get_numChildren != null) {
+					walk(c,d + 1);
+				}
+			}
+		};
+		walk(group,0);
+		if(found == null) {
+			return;
+		}
+		var srcTile = found.animTarget.getTileInfo();
+		var clone = Object.create(Object.getPrototypeOf(srcTile));
+		var keys = Object.keys(srcTile);
+		var _g1 = 0;
+		while(_g1 < keys.length) {
+			var k = keys[_g1++];
+			clone[k] = srcTile[k];
+		}
+		clone.tileIndex = (race == 1) ? "902" : "172";
+		found.animTarget.setImagePointer(clone);
 	}
 	,ApplyEmpireCrestBell: function(panel,path) {
 		// 帝国纹章（黑钟）在图集帧 902（半尺寸）。CrestSet 第 4 帧显示的是公国绿盾(tile172)，
