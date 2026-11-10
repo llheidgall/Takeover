@@ -8304,10 +8304,125 @@ Hlp.WrapScreensA = function(name,x,y) {
 	anim_w.set_y(y);
 	return anim_w;
 };
+Hlp.ApplyEmpireChrome = function(root) {
+	// 帝国(第4公司)皮肤替换：壁纸底色 235/237/238 → 904(暗紫)，
+	// 等级面板底 285/286/287 → 905(暗紫+黑钟)。这些 multi-frame 皮肤按
+	// number()+1 选帧，原版只有 3 帧，帝国越界 clamp 到教会蓝(帧3)。
+	// 注意：IsfPartsAnimationNME 在每次渲染帧变化时都会 updateColFrames ->
+	// setImagePointer(帧数据)，直接改子位图指针会被冲掉；这里对组合动画
+	// 实例级覆写 getFrameImage(引擎 Customized 动画的同款机制)，把目标
+	// tileIndex 的帧图替换为帝国专属帧，并在覆写后重放当前帧立即生效。
+	if(root == null) {
+		return;
+	}
+	var remap = { "235":"904", "237":"904", "238":"904", "285":"905", "286":"905", "287":"905" };
+	var walk = null;
+	walk = function(o) {
+		if(o == null) {
+			return;
+		}
+		var isParts = o.getFrameImage != null && o.animTargets != null && o.updateColFrames != null && o.ref_atlas != null && o.__class__ != null && o.__class__.__name__ === "iriysoft.graphic.IsfPartsAnimationNME";
+		if(isParts && !o.__empireChromeHooked) {
+			var orig = o.getFrameImage;
+			// 渲染器 AddTile 按 tileIndex 直查图集矩形，克隆原图对象改 tileIndex 即可
+			// （903/902 地图徽章同款机制）；按映射目标缓存克隆。
+			var clones = { };
+			o.getFrameImage = function(frameIndex,counter) {
+				var tile = orig.call(this,frameIndex,counter);
+				if(tile != null && tile.tileIndex != null) {
+					var mappedIdx = remap[String(tile.tileIndex)];
+					if(mappedIdx != null) {
+						if(!clones.hasOwnProperty(mappedIdx)) {
+							var c = Object.create(Object.getPrototypeOf(tile));
+							var keys = Object.keys(tile);
+							var _g = 0;
+							while(_g < keys.length) {
+								var k = keys[_g++];
+								c[k] = tile[k];
+							}
+							c.tileIndex = mappedIdx;
+							clones[mappedIdx] = c;
+						}
+						return clones[mappedIdx];
+					}
+				}
+				return tile;
+			};
+			o.__empireChromeHooked = true;
+			try {
+				o.updateColFrames(o.m_frameColIndex);
+			} catch(e) {
+			}
+		} else if(!isParts) {
+			// 光栅动画：customProcess 里也会 setImagePointer(getImage(...)) 重刷，
+			// 同样实例级覆写 getImage；纯位图才直接替换当前指针
+			var isRaster = o.getImage != null && o.animTarget != null && o.ref_atlas != null && o.__class__ != null && o.__class__.__name__ === "iriysoft.graphic.IsfRasterAnimationNME";
+			if(isRaster && !o.__empireChromeHooked) {
+				var origGet = o.getImage;
+				var clones1 = { };
+				o.getImage = function(index) {
+					var tile = origGet.call(this,index);
+					if(tile != null && tile.tileIndex != null) {
+						var mappedIdx = remap[String(tile.tileIndex)];
+						if(mappedIdx != null) {
+							if(!clones1.hasOwnProperty(mappedIdx)) {
+								var c = Object.create(Object.getPrototypeOf(tile));
+								var keys = Object.keys(tile);
+								var _g = 0;
+								while(_g < keys.length) {
+									var k = keys[_g++];
+									c[k] = tile[k];
+								}
+								c.tileIndex = mappedIdx;
+								clones1[mappedIdx] = c;
+							}
+							return clones1[mappedIdx];
+						}
+					}
+					return tile;
+				};
+				o.__empireChromeHooked = true;
+				o.m_imageIndex = -1;
+			} else if(!isRaster) {
+				var t = null;
+				try {
+					if(o.getTileInfo != null) {
+						t = o.getTileInfo();
+					}
+				} catch(e) {
+				}
+				if(t != null) {
+					var idx = String(t.tileIndex);
+					var mapped1 = remap[idx];
+					if(mapped1 != null && o.setTileInfo != null) {
+						var c1 = Object.create(Object.getPrototypeOf(t));
+						var keys1 = Object.keys(t);
+						var _g2 = 0;
+						while(_g2 < keys1.length) {
+							var k1 = keys1[_g2++];
+							c1[k1] = t[k1];
+						}
+						c1.tileIndex = mapped1;
+						o.setTileInfo(c1);
+					}
+				}
+			}
+		}
+		var n = o.get_numChildren != null ? o.get_numChildren() : 0;
+		var _g5 = 0;
+		while(_g5 < n) {
+			walk(o.getChildAt(_g5++));
+		}
+	};
+	walk(root);
+}
 Hlp.UpdatePlayerPanel = function(panel) {
 	var profile = GameApp.gm_ctx_.profile;
 	var company = profile.selectedCompany();
 	iriysoft_helper_Fwh.ChildGotoAndStop(panel,["mcPanel"],company.info().number() + 1);
+	if(company.info().number() == 3) {
+		Hlp.ApplyEmpireChrome(iriysoft_helper_Fwh.GetChildC(panel,["mcPanel"]));
+	}
 	iriysoft_helper_Fwh.GetChildT(panel,["txtRankNum"]).set_text(Std.string(company.getRank()));
 	iriysoft_helper_Fwh.GetChildT(panel,["txtEdictsNum"]).set_text(Std.string(company.getFreeSkillPoints()));
 	var curVal = company.getCurXP();
@@ -112522,6 +112637,9 @@ ui_BadgesScr.prototype = $extend(GameScreen.prototype,{
 		var back = iriysoft_helper_Fwh.GetChildA(this.main_l_,["back_"]);
 		back.gotoFrame(this.gm_ctx_.profile.selectedCompany().info().number() + 1);
 		back.stop();
+		if(this.gm_ctx_.profile.selectedCompany().info().number() == 3) {
+			Hlp.ApplyEmpireChrome(back);
+		}
 		this.pages_ = Math.ceil(progress_Badges.BADGES_IDS.length / ui_BadgesScr.kBadgesPerPage);
 		this.Update();
 		this.InitLayout();
@@ -112876,6 +112994,9 @@ ui_CongratsScr.prototype = $extend(GameScreen.prototype,{
 		iriysoft_helper_Fwh.ButtonInitByName(this.scr_,"button_continue_",$bind(this,this.OnContinue),this.gm_ctx_.gui_snd,"继续");
 		var company_index = this.gm_ctx_.profile.selectedCompany().info().number();
 		iriysoft_helper_Fwh.ChildGotoAndStop(this.main_l_,["back_"],company_index + 1);
+		if(company_index == 3) {
+			Hlp.ApplyEmpireChrome(iriysoft_helper_Fwh.GetChildA(this.main_l_,["back_"]));
+		}
 		var _g = 0;
 		var _g1 = ui_CongratsScr.kChilds;
 		while(_g < _g1.length) {
@@ -112965,6 +113086,9 @@ ui_EdictsScr.prototype = $extend(GameScreen.prototype,{
 		var back = iriysoft_helper_Fwh.GetChildA(this.main_l_,["back_"]);
 		back.gotoFrame(this.gm_ctx_.profile.selectedCompany().info().number() + 1);
 		back.stop();
+		if(this.gm_ctx_.profile.selectedCompany().info().number() == 3) {
+			Hlp.ApplyEmpireChrome(back);
+		}
 		back.signalTouch.addSlot($bind(this,this.OnBackTouch));
 		this.main_l_.SetTextRoot();
 		this.ChangeChildsName();
@@ -113702,6 +113826,9 @@ ui_MapScr.prototype = $extend(GameScreen.prototype,{
 		var back = iriysoft_helper_Fwh.GetChildA(this.main_l_,["back_"]);
 		back.gotoFrame(this.gm_ctx_.profile.selectedCompany().info().number() + 1);
 		back.stop();
+		if(this.gm_ctx_.profile.selectedCompany().info().number() == 3) {
+			Hlp.ApplyEmpireChrome(back);
+		}
 		back.touchable = true;
 		back.signalTouch.addSlot($bind(this,this.OnBackTouch));
 		this.InitBadgesButton();
@@ -114259,6 +114386,9 @@ ui_MissionOverScr.prototype = $extend(GameScreen.prototype,{
 		this.main_l_.SetTextRoot();
 		var company_index = this.gm_ctx_.profile.selectedCompany().info().number();
 		iriysoft_helper_Fwh.ChildGotoAndStop(this.main_l_,["back_"],company_index + 1);
+		if(company_index == 3) {
+			Hlp.ApplyEmpireChrome(iriysoft_helper_Fwh.GetChildA(this.main_l_,["back_"]));
+		}
 		iriysoft_helper_Fwh.ButtonInitByName(this.scr_,"button_done_",$bind(this,this.OnDone),this.gm_ctx_.gui_snd,"好的");
 		iriysoft_helper_Fwh.GetChildT(this.main_l_,["mcTimeMessage","txtResultMessage"]).set_htmlText("游戏时间 <FONT COLOR='#00CBFF'>" + this.makeTimeText(this.stats_.missionTime) + "</FONT>");
 		iriysoft_helper_Fwh.GetChildT(this.main_l_,["mcTimeMessage","txtTaskMessage"]).set_text("");
