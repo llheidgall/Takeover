@@ -114202,14 +114202,15 @@ ui_MapScr.prototype = $extend(GameScreen.prototype,{
 		return "map_scenario_green_";
 	}
 	,campaignTitle: function() {
-		// 阵营 -> 战役标题。帝国复用公国地图，但标题是自己的。
+		// 阵营 -> 战役标题。绿旗战役按初版叫「瑞瓦迪斯战役」（mod 原文）；
+		// 帝国(3)复用公国地图，但标题是自己的。
 		switch(this.gm_ctx_.company_id) {
-		case 0: return "西利亚公国战役";
+		case 0: return "瑞瓦迪斯战役";
 		case 1: return "卡瑞米森战役";
 		case 2: return "艾斯得雷战役";
-		case 3: return "瑞瓦迪斯战役";
+		case 3: return "黑暗帝国战役";
 		}
-		return "西利亚公国战役";
+		return "瑞瓦迪斯战役";
 	}
 	,InitTerrirtories: function() {
 		var territory = null;

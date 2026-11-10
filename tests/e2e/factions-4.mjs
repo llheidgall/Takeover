@@ -125,7 +125,7 @@ const map = await page.evaluate(() => {
 assert.equal(map.company, 3, 'company 3 selected');
 assert.equal(map.race, 1, 'company 3 maps to race TheEmpire');
 assert.equal(map.totalLevels, 10, 'empire campaign has 10 levels');
-assert.equal(map.title, '瑞瓦迪斯战役', 'empire campaign title');
+assert.equal(map.title, '黑暗帝国战役', 'empire campaign title');
 assert.ok(map.hasLevel1, 'first empire level button present');
 
 // 3) 条令界面：帝国用的是自己的亡灵条令组
