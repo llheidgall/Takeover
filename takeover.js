@@ -22714,33 +22714,33 @@ data_LevelInfo.prototype = {
 		case 0:
 			switch(this.m_levelNum) {
 				case 0:
-					return "兵临城下"; // Enemy At The Gate
-			
+					return "帝国再临"; // Enemy At The Gate
+
 				case 1:
-					return "浩劫降临"; // Havoc
-				
+					return "复仇"; // Havoc
+
 				case 2:
-					return "雷霆一击"; // A Swift Thrust
-				
+					return "进军大陆"; // A Swift Thrust
+
 				case 3:
-					return "新的对手"; // A New Rival
-				
+					return "清除叛徒"; // A New Rival
+
 				case 4:
 					return "西港风暴"; // Storm Of Westport
-				
+
 				case 5:
-					return "故土"; // It's Our Land
-				
+					return "帝国之域"; // It's Our Land
+
 				case 6:
-					return "乱战"; // Chaos of Battle
-				
+					return "血战到底"; // Chaos of Battle
+
 				case 7:
-					return "帝国万岁！";
+					return "亡灵帝国的重生！"; // Hail the Empire!
 				case 8:
-					return "扫荡余孽";
+					return "追击余孽";
 				case 9:
-					return "加冕" // Hail the Empire!	
-			}		
+					return "最后一战"
+			}
 			break;
 
 		case 1:
@@ -22836,25 +22836,32 @@ data_LevelInfo.prototype = {
 		case 0:
 			switch(this.m_levelNum) {
 				case 0:
-					return "   西利亚公国坐落于西部群岛，向来远离大陆的纷争。可如今，战火已经烧到了家门口。";
+					return "   亡灵帝国再次起兵北方荒原，势要夺回所有曾经属于自己的领土，可敌人就在门前， 帝国必须摧毁他们";
+
 				case 1:
-					return "   猩红部族在远古被帝国征服，却从未真正屈服。浩劫笼罩着瑞瓦迪斯，而这些蛮族正试图夺取我们的土地。";
+					return "   深红部族曾在古代被帝国镇压，但他们从未真正屈服。如今他们掀起混乱，是时候收拾他们了。";
+
 				case 2:
-					return "   我们以主之名向污秽开战。西港城防坚固，正面强攻难以得手；但我们可用小股部队抢占桥头堡，为进军大陆铺路。";
+					return "   我们奉亡灵之主之名对逆贼发动讨伐。西港城防御坚固，难以正面攻破，但我们可用少量部队抢占桥头堡，为帝国进军大陆铺路。";
+
 				case 3:
-					return "   必须切断西港与首都之间的联系。但侦察兵报告，北方叛军已出现在那里，并在修习禁忌魔法。我们的职责是把他们连同死灵法师一并铲除！";
+					return "   必须切断西港与首都之间的联系。但侦察兵报告，来自北方的叛军出现在此，并使用禁忌魔法。他们必须被一并清除！";
+
 				case 4:
-					return "   我们在大陆上的军队如今被迫两线作战，还要应付部族的侵袭！唯一的出路是攻下西港，确保援军能顺利抵达前线。";
+					return "   亡灵帝国军在大陆上已被迫分兵两线迎敌，如今又必须面对部族的侵袭！唯一的出路就是攻下西港，确保增援能够顺利抵达前线。";
+
 				case 5:
-					return "   部族仍在西岸威胁我们。就让我们把主赐予我们的土地上，把他们彻底清理干净！";
+					return "   深红部族仍在西岸威胁帝国。此地承载着亡灵之主赐予我们的权柄——我们必须将他们彻底驱逐！";
+
 				case 6:
-					return "   进攻首都之前，我们必须完成左翼包抄。死灵法师正盘踞在这片雪原，与北方教团厮杀。一击之内，把这两股异端一起歼灭！";
+					return "   在袭击首都前，我们必须完成左翼包抄。在这片冰雪之地，深红部落正与北方教团交战。是时候一举歼灭这两个异端势力了！";
+
 				case 7:
-					return "   瑞瓦迪斯帝国必须铲除死灵法师，重获新生。新帝国万岁，新皇帝万岁！为了主！";
+					return "   瑞瓦迪斯帝国必须夺回曾经被占领的首都并再次崛起。向新帝国致敬，向新皇帝致敬！为了亡灵之主！";
 				case 8:
-					return "   首都已在眼前，但溃散的死灵法师带着最后的亡灵部队退入旧皇宫。清剿他们，别让黑暗再临。";
+					return "   帝国的军队必须抓捕剩余的部落残军并将他们转化为亡灵大军，以备与北境神教的决战";
 				case 9:
-					return "   加冕的时刻到了。登上皇帝之位，让瑞瓦迪斯重新成为人类世界的灯塔。";
+					return "   与神教决一死战的时刻已经来临，让亡灵的黑暗魔法再度统治这个世界！";
 			}
 			break;
 
