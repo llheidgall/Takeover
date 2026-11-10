@@ -113845,9 +113845,12 @@ ui_MapScr.prototype = $extend(GameScreen.prototype,{
 		}
 	}
 	,ApplyMapCrest: function() {
-		// 地图左上角的战役徽章：原版美术（tile 438 银色骷髅徽）三个战役共用一个符号源，
-		// 这里按阵营换成各自的纹章——公国=绿盾(tile172)、帝国=黑钟(帧902)；
+		// 地图左上角的战役徽章：原版美术（tile 438 银色骷髅徽，132x142，节点缩放 0.35
+		// 即约 46x50）三个战役共用一个符号源，这里按阵营换成各自的纹章——
+		// 公国=半尺寸绿盾(帧903, 145x175)、帝国=半尺寸黑钟(帧902, 145x175)；
 		// 部落/教会的地图用的是自己符号(CrestDzhaskaria/CrestBlizzarddale)，不动。
+		// 注意不能用整尺寸的 tile172(289x350)：0.35 缩放下会显示成 101x122，
+		// 比原版大一倍多，会压住战役标题。
 		var race = this.gm_ctx_.profile.selectedCompany().info().getRace()._hx_index;
 		if(race == 3 || race == 4) {
 			return;
@@ -113898,7 +113901,7 @@ ui_MapScr.prototype = $extend(GameScreen.prototype,{
 			var k = keys[_g1++];
 			clone[k] = srcTile[k];
 		}
-		clone.tileIndex = (race == 1) ? "902" : "172";
+		clone.tileIndex = (race == 1) ? "902" : "903";
 		found.animTarget.setImagePointer(clone);
 	}
 	,ApplyEmpireCrestBell: function(panel,path) {
