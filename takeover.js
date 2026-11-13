@@ -5854,6 +5854,19 @@ GameApp.prototype = $extend(AppTemplate.prototype,{
 		this.cur_level_ = level_num;
 		var def = this.MakeTOGameScreenDef();
 		var scr = new ui_BattleScr(GameApp.gm_ctx_,level_num,def);
+		// 黑旗局内 HUD 换肤：等级环等绿色 HUD tile 映射为帝国紫。
+		// UI 树在 BattleScr 构造后异步创建，延迟两道确保覆盖。
+		if(GameApp.gm_ctx_.company_id == 3) {
+			var empireSkin = null;
+			empireSkin = function() {
+				if(ui_BattleScr.scr_ != null) {
+					Hlp.ApplyEmpireChrome(ui_BattleScr.scr_);
+				}
+			};
+			haxe_Timer.delay(empireSkin,200);
+			haxe_Timer.delay(empireSkin,700);
+			haxe_Timer.delay(empireSkin,1500);
+		}
 		GameApp.gm_ctx_.profile.selectedCompany().set_curLevel(level_num);
 		scr.mission_over_scr_sg().connect($bind(this,this.OnMissionOverScr));
 		scr.pause_sg().connect($bind(this,this.OnMissionPause));
@@ -8345,7 +8358,7 @@ Hlp.ApplyEmpireChrome = function(root) {
 	if(root == null) {
 		return;
 	}
-	var remap = { "235":"904", "237":"904", "238":"904", "285":"905", "286":"905", "287":"905" };
+	var remap = { "235":"904", "237":"904", "238":"904", "285":"905", "286":"905", "287":"905", "64":"906" };
 	var walk = null;
 	walk = function(o) {
 		if(o == null) {
