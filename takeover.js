@@ -8214,6 +8214,36 @@ Hlp.FromScreensA = function(name) {
 		return null;
 	}
 };
+Hlp.getLevelMarkerRaces = function(_markerClass) {
+		// 读取关卡 GraphMarkers 的节点颜色集合，映射为 race 枚举数组
+		// （用于按节点色自动生成敌人 roster）
+		try {
+			var gm = Hlp.FromBattleDataV(_markerClass);
+			if(gm == null) {
+				return null;
+			}
+			var races = [];
+			var n = gm.get_numChildren();
+			var _g = 0;
+			while(_g < n) {
+				var i = _g++;
+				var child = gm.getChildAt(i);
+				var cn = child.userData != null && child.userData.ui_creator_class_name_ != null ? child.userData.ui_creator_class_name_ : "";
+				if(cn.indexOf("Green") >= 0) {
+					races.push(battle_CombotantRace.Westaria);
+				} else if(cn.indexOf("Purple") >= 0) {
+					races.push(battle_CombotantRace.TheEmpire);
+				} else if(cn.indexOf("Red") >= 0) {
+					races.push(battle_CombotantRace.TheKhaganate);
+				} else if(cn.indexOf("Blue") >= 0) {
+					races.push(battle_CombotantRace.TheCult);
+				}
+			}
+			return races;
+		} catch(e) {
+			return null;
+		}
+	};
 Hlp.FromLevelsC = function(name) {
 	var view = Hlp.FromBattleDataV(name);
 	if(js_Boot.__implements(view,iriysoft_graphic_IIsfViewObjectContainer)) {
@@ -23001,500 +23031,35 @@ data_LevelInfo.prototype = {
 		}
 		return 0;
 	}
-	,createEnemyPlayers: function() {
+,createEnemyPlayers: function() {
+		// 敌人 roster 从关卡节点颜色自动生成：Level N 的 GraphMarkers 里
+		// 每种「非玩家色」的城堡/城镇/营地/塔，对应一个敌对 combotant。
+		// 这保证复用关卡数据的任何公司，其敌人与地图上真实可见的势力
+		// 一一对应（不再依赖手写配置，也不会出现 seek null 崩溃）。
 		var enemyPlayers = [];
-		var _race = battle_CombotantRace.Westaria;
-		var bonusWestaria;
-		switch(_race._hx_index) {
-		case 2:
-			bonusWestaria = new metagame_RaceEdicts(battle_CombotantRace.Westaria,[[metagame_Edict.W_THE_LORDS_CHURCH,metagame_Edict.W_DUCAL_SOVEREIGNITY],[metagame_Edict.W_CALL_FOR_THE_CRUSADE,metagame_Edict.W_TOWN_GUILDS],[metagame_Edict.W_THE_ZEALOTS_ORDER,metagame_Edict.W_MECHANICS_RESEARCH],[metagame_Edict.W_HEROIC_EPOS,metagame_Edict.W_REGULAR_TOURNAMENTS],[metagame_Edict.W_LEGION]]);
-			break;
-		case 3:
-			bonusWestaria = new metagame_RaceEdicts(battle_CombotantRace.TheKhaganate,[[metagame_Edict.H_BLOODLUST,metagame_Edict.H_DECLARATION_OF_WAR],[metagame_Edict.H_SPEEKING_WHIT_ANIMALS,metagame_Edict.H_3_DAYS_TO_PLUNDER],[metagame_Edict.H_RAID_THE_TOMBS,metagame_Edict.H_POISONS_RESEARCH],[metagame_Edict.H_DARK_TEACHING,metagame_Edict.H_DREADFUL_MACHINERY],[metagame_Edict.H_NECROPOLIS_EXCAVATIONS]]);
-			break;
-		case 4:
-			bonusWestaria = new metagame_RaceEdicts(battle_CombotantRace.TheCult,[[metagame_Edict.I_ARCANE_FROST,metagame_Edict.I_DECLARATION_OF_INDEPENDENCE],[metagame_Edict.I_ARTISIANS_GUILD,metagame_Edict.I_REBEL_ARMY],[metagame_Edict.I_MAGIC_LIBRARY,metagame_Edict.I_LIBERATION_ARMY],[metagame_Edict.I_MAGIC_ACADEMY,metagame_Edict.I_BREAK_IN_THE_REPTILES],[metagame_Edict.I_GIANT_CONSTRUCTION]]);
-			break;
-		default:
-			bonusWestaria = new metagame_RaceEdicts(_race,[]);
+		var playerRace = data_CompanyInfo.create(this.m_companyId).getRace();
+		var markerCls = "Level" + (this.m_levelNum + 1 + this.m_companyId * 10 >= 31 && this.m_levelNum + 1 + this.m_companyId * 10 <= 40 ? this.m_levelNum + 1 : this.m_levelNum + 1 + this.m_companyId * 10) + "GraphMarkersClass";
+		var uid = this.m_levelNum + 1 + this.m_companyId * 10;
+		var lvlNum = uid >= 31 && uid <= 40 ? uid - 30 : uid;
+		markerCls = "Level" + lvlNum + "GraphMarkersClass";
+		var nodeRaces = Hlp.getLevelMarkerRaces(markerCls);
+		if(nodeRaces == null || nodeRaces.length == 0) {
+			nodeRaces = [battle_CombotantRace.TheEmpire];
 		}
-		var bonusWestaria1 = bonusWestaria.createBonuses();
-		var _race1 = battle_CombotantRace.TheCult;
-		var bonusIcedale;
-		switch(_race1._hx_index) {
-		case 2:
-			bonusIcedale = new metagame_RaceEdicts(battle_CombotantRace.Westaria,[[metagame_Edict.W_THE_LORDS_CHURCH,metagame_Edict.W_DUCAL_SOVEREIGNITY],[metagame_Edict.W_CALL_FOR_THE_CRUSADE,metagame_Edict.W_TOWN_GUILDS],[metagame_Edict.W_THE_ZEALOTS_ORDER,metagame_Edict.W_MECHANICS_RESEARCH],[metagame_Edict.W_HEROIC_EPOS,metagame_Edict.W_REGULAR_TOURNAMENTS],[metagame_Edict.W_LEGION]]);
-			break;
-		case 3:
-			bonusIcedale = new metagame_RaceEdicts(battle_CombotantRace.TheKhaganate,[[metagame_Edict.H_BLOODLUST,metagame_Edict.H_DECLARATION_OF_WAR],[metagame_Edict.H_SPEEKING_WHIT_ANIMALS,metagame_Edict.H_3_DAYS_TO_PLUNDER],[metagame_Edict.H_RAID_THE_TOMBS,metagame_Edict.H_POISONS_RESEARCH],[metagame_Edict.H_DARK_TEACHING,metagame_Edict.H_DREADFUL_MACHINERY],[metagame_Edict.H_NECROPOLIS_EXCAVATIONS]]);
-			break;
-		case 4:
-			bonusIcedale = new metagame_RaceEdicts(battle_CombotantRace.TheCult,[[metagame_Edict.I_ARCANE_FROST,metagame_Edict.I_DECLARATION_OF_INDEPENDENCE],[metagame_Edict.I_ARTISIANS_GUILD,metagame_Edict.I_REBEL_ARMY],[metagame_Edict.I_MAGIC_LIBRARY,metagame_Edict.I_LIBERATION_ARMY],[metagame_Edict.I_MAGIC_ACADEMY,metagame_Edict.I_BREAK_IN_THE_REPTILES],[metagame_Edict.I_GIANT_CONSTRUCTION]]);
-			break;
-		default:
-			bonusIcedale = new metagame_RaceEdicts(_race1,[]);
+		var seenRaces = { };
+		var _g = 0;
+		while(_g < nodeRaces.length) {
+			var r = nodeRaces[_g];
+			++_g;
+			var key = r._hx_index;
+			if(key == playerRace._hx_index || seenRaces.hasOwnProperty(key)) {
+				continue;
+			}
+			seenRaces[key] = true;
+			enemyPlayers.push(this.createCombotantByRace(r,0,0));
 		}
-		var bonusIcedale1 = bonusIcedale.createBonuses();
-		var _race2 = battle_CombotantRace.TheKhaganate;
-		var bonusHorde;
-		switch(_race2._hx_index) {
-		case 2:
-			bonusHorde = new metagame_RaceEdicts(battle_CombotantRace.Westaria,[[metagame_Edict.W_THE_LORDS_CHURCH,metagame_Edict.W_DUCAL_SOVEREIGNITY],[metagame_Edict.W_CALL_FOR_THE_CRUSADE,metagame_Edict.W_TOWN_GUILDS],[metagame_Edict.W_THE_ZEALOTS_ORDER,metagame_Edict.W_MECHANICS_RESEARCH],[metagame_Edict.W_HEROIC_EPOS,metagame_Edict.W_REGULAR_TOURNAMENTS],[metagame_Edict.W_LEGION]]);
-			break;
-		case 3:
-			bonusHorde = new metagame_RaceEdicts(battle_CombotantRace.TheKhaganate,[[metagame_Edict.H_BLOODLUST,metagame_Edict.H_DECLARATION_OF_WAR],[metagame_Edict.H_SPEEKING_WHIT_ANIMALS,metagame_Edict.H_3_DAYS_TO_PLUNDER],[metagame_Edict.H_RAID_THE_TOMBS,metagame_Edict.H_POISONS_RESEARCH],[metagame_Edict.H_DARK_TEACHING,metagame_Edict.H_DREADFUL_MACHINERY],[metagame_Edict.H_NECROPOLIS_EXCAVATIONS]]);
-			break;
-		case 4:
-			bonusHorde = new metagame_RaceEdicts(battle_CombotantRace.TheCult,[[metagame_Edict.I_ARCANE_FROST,metagame_Edict.I_DECLARATION_OF_INDEPENDENCE],[metagame_Edict.I_ARTISIANS_GUILD,metagame_Edict.I_REBEL_ARMY],[metagame_Edict.I_MAGIC_LIBRARY,metagame_Edict.I_LIBERATION_ARMY],[metagame_Edict.I_MAGIC_ACADEMY,metagame_Edict.I_BREAK_IN_THE_REPTILES],[metagame_Edict.I_GIANT_CONSTRUCTION]]);
-			break;
-		default:
-			bonusHorde = new metagame_RaceEdicts(_race2,[]);
-		}
-		var bonusHorde1 = bonusHorde.createBonuses();
-		var _race3 = battle_CombotantRace.TheEmpire;
-		var bonusEmpire;
-		switch(_race3._hx_index) {
-		case 2:
-			bonusEmpire = new metagame_RaceEdicts(battle_CombotantRace.Westaria,[[metagame_Edict.W_THE_LORDS_CHURCH,metagame_Edict.W_DUCAL_SOVEREIGNITY],[metagame_Edict.W_CALL_FOR_THE_CRUSADE,metagame_Edict.W_TOWN_GUILDS],[metagame_Edict.W_THE_ZEALOTS_ORDER,metagame_Edict.W_MECHANICS_RESEARCH],[metagame_Edict.W_HEROIC_EPOS,metagame_Edict.W_REGULAR_TOURNAMENTS],[metagame_Edict.W_LEGION]]);
-			break;
-		case 3:
-			bonusEmpire = new metagame_RaceEdicts(battle_CombotantRace.TheKhaganate,[[metagame_Edict.H_BLOODLUST,metagame_Edict.H_DECLARATION_OF_WAR],[metagame_Edict.H_SPEEKING_WHIT_ANIMALS,metagame_Edict.H_3_DAYS_TO_PLUNDER],[metagame_Edict.H_RAID_THE_TOMBS,metagame_Edict.H_POISONS_RESEARCH],[metagame_Edict.H_DARK_TEACHING,metagame_Edict.H_DREADFUL_MACHINERY],[metagame_Edict.H_NECROPOLIS_EXCAVATIONS]]);
-			break;
-		case 4:
-			bonusEmpire = new metagame_RaceEdicts(battle_CombotantRace.TheCult,[[metagame_Edict.I_ARCANE_FROST,metagame_Edict.I_DECLARATION_OF_INDEPENDENCE],[metagame_Edict.I_ARTISIANS_GUILD,metagame_Edict.I_REBEL_ARMY],[metagame_Edict.I_MAGIC_LIBRARY,metagame_Edict.I_LIBERATION_ARMY],[metagame_Edict.I_MAGIC_ACADEMY,metagame_Edict.I_BREAK_IN_THE_REPTILES],[metagame_Edict.I_GIANT_CONSTRUCTION]]);
-			break;
-		default:
-			bonusEmpire = new metagame_RaceEdicts(_race3,[]);
-		}
-		var bonusEmpire1 = bonusEmpire.createBonuses();
-		switch(this.m_companyId) {
-		case 0:
-			switch(this.m_levelNum) {
-			case 0:
-				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.TheEmpire,0,0));
-				break;
-			case 1:
-				bonusHorde1.setBonus(17,0);
-				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.TheKhaganate,0,0));
-				break;
-			case 2:
-				bonusEmpire1.setBonus(41,1);
-				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.TheEmpire,0,0,bonusEmpire1));
-				break;
-			case 3:
-				bonusEmpire1.setBonus(43,1);
-				bonusEmpire1.setBonus(41,1);
-				bonusEmpire1.setBonus(2,1);
-				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.TheEmpire,0,0,bonusEmpire1));
-				bonusIcedale1.setBonus(29,1);
-				bonusIcedale1.setBonus(0,1);
-				bonusIcedale1.setBonus(2,1);
-				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.TheCult,0,0,bonusIcedale1));
-				break;
-			case 4:
-				bonusEmpire1.setBonus(43,1);
-				bonusEmpire1.setBonus(41,1);
-				bonusEmpire1.setBonus(2,1);
-				bonusEmpire1.setBonus(0,1);
-				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.TheEmpire,0,0,bonusEmpire1));
-				bonusHorde1.setBonus(17,1);
-				bonusHorde1.setBonus(1,1);
-				bonusHorde1.setBonus(20,1);
-				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.TheKhaganate,0,0,bonusHorde1));
-				break;
-			case 5:
-				bonusHorde1.setBonus(17,1);
-				bonusHorde1.setBonus(1,1);
-				bonusHorde1.setBonus(20,1);
-				bonusHorde1.setBonus(0,1);
-				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.TheKhaganate,0,0,bonusHorde1));
-				break;
-			case 6:
-				bonusEmpire1.setBonus(43,1);
-				bonusEmpire1.setBonus(41,1);
-				bonusEmpire1.setBonus(2,1);
-				bonusEmpire1.setBonus(0,1);
-				bonusEmpire1.setBonus(25,1);
-				bonusEmpire1.setBonus(4,1);
-				bonusEmpire1.setBonus(3,1);
-				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.TheEmpire,0,0,bonusEmpire1));
-				bonusIcedale1.setBonus(29,1);
-				bonusIcedale1.setBonus(0,1);
-				bonusIcedale1.setBonus(2,1);
-				bonusIcedale1.setBonus(34,1);
-				bonusIcedale1.setBonus(4,1);
-				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.TheCult,0,0,bonusIcedale1));
-				break;
-			case 7:
-				bonusEmpire1.setBonus(43,1);
-				bonusEmpire1.setBonus(41,1);
-				bonusEmpire1.setBonus(2,1);
-				bonusEmpire1.setBonus(0,1);
-				bonusEmpire1.setBonus(25,1);
-				bonusEmpire1.setBonus(4,1);
-				bonusEmpire1.setBonus(3,1);
-				bonusEmpire1.setBonus(1,1);
-				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.TheEmpire,0,0,bonusEmpire1));
-				break;
-			case 8:
-				bonusEmpire1.setBonus(43,1);
-				bonusEmpire1.setBonus(41,1);
-				bonusEmpire1.setBonus(2,1);
-				bonusEmpire1.setBonus(0,1);
-				bonusEmpire1.setBonus(25,1);
-				bonusEmpire1.setBonus(4,1);
-				bonusEmpire1.setBonus(3,1);
-				bonusEmpire1.setBonus(1,1);
-				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.TheEmpire,0,0,bonusEmpire1));
-				break;
-			case 9:
-				bonusEmpire1.setBonus(43,1);
-				bonusEmpire1.setBonus(41,1);
-				bonusEmpire1.setBonus(2,1);
-				bonusEmpire1.setBonus(0,1);
-				bonusEmpire1.setBonus(25,1);
-				bonusEmpire1.setBonus(4,1);
-				bonusEmpire1.setBonus(3,1);
-				bonusEmpire1.setBonus(1,1);
-				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.TheEmpire,0,0,bonusEmpire1));
-				break;
-			}
-			break;
-		case 1:
-			switch(this.m_levelNum) {
-			case 0:
-				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.TheCult,0,0));
-				break;
-			case 1:
-				bonusWestaria1.setBonus(5,1);
-				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.Westaria,0,0,bonusWestaria1));
-				break;
-			case 2:
-				bonusEmpire1.setBonus(43,1);
-				bonusEmpire1.setBonus(41,1);
-				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.TheEmpire,0,0,bonusEmpire1));
-				break;
-			case 3:
-				bonusWestaria1.setBonus(5,1);
-				bonusWestaria1.setBonus(9,1);
-				bonusWestaria1.setBonus(0,1);
-				bonusWestaria1.setBonus(10,10);
-				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.Westaria,0,0,bonusWestaria1));
-				break;
-			case 4:
-				bonusWestaria1.setBonus(43,1);
-				bonusWestaria1.setBonus(41,1);
-				bonusWestaria1.setBonus(2,1);
-				bonusWestaria1.setBonus(0,1);
-				bonusWestaria1.setBonus(10,10);
-				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.Westaria,0,0,bonusWestaria1));
-				bonusIcedale1.setBonus(29,1);
-				bonusIcedale1.setBonus(0,1);
-				bonusIcedale1.setBonus(2,1);
-				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.TheCult,0,0,bonusIcedale1));
-				break;
-			case 5:
-				bonusEmpire1.setBonus(41,1);
-				bonusEmpire1.setBonus(43,1);
-				bonusEmpire1.setBonus(0,1);
-				bonusEmpire1.setBonus(2,1);
-				bonusEmpire1.setBonus(1,1);
-				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.TheEmpire,0,0,bonusEmpire1));
-				bonusIcedale1.setBonus(29,1);
-				bonusIcedale1.setBonus(38,2);
-				bonusIcedale1.setBonus(0,1);
-				bonusIcedale1.setBonus(2,1);
-				bonusIcedale1.setBonus(1,1);
-				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.TheCult,100,0,bonusIcedale1));
-				break;
-			case 6:
-				bonusWestaria1.setBonus(5,1);
-				bonusWestaria1.setBonus(1,1);
-				bonusWestaria1.setBonus(2,1);
-				bonusWestaria1.setBonus(9,2);
-				bonusWestaria1.setBonus(0,1);
-				bonusWestaria1.setBonus(10,20);
-				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.Westaria,100,0,bonusWestaria1));
-				bonusIcedale1.setBonus(29,1);
-				bonusIcedale1.setBonus(0,1);
-				bonusIcedale1.setBonus(2,2);
-				bonusIcedale1.setBonus(34,1);
-				bonusIcedale1.setBonus(4,1);
-				bonusIcedale1.setBonus(1,1);
-				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.TheCult,200,300,bonusIcedale1));
-				break;
-			case 7:
-				bonusEmpire1.setBonus(43,1);
-				bonusEmpire1.setBonus(41,1);
-				bonusEmpire1.setBonus(0,2);
-				bonusEmpire1.setBonus(1,1);
-				bonusEmpire1.setBonus(2,1);
-				bonusEmpire1.setBonus(4,1);
-				bonusEmpire1.setBonus(7,100);
-				bonusEmpire1.setBonus(13,20);
-				bonusEmpire1.setBonus(16,20);
-				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.TheEmpire,100,5000,bonusEmpire1));
-				break;
-			case 8:
-				bonusIcedale1.setBonus(29,1);
-				bonusIcedale1.setBonus(0,1);
-				bonusIcedale1.setBonus(2,2);
-				bonusIcedale1.setBonus(34,1);
-				bonusIcedale1.setBonus(4,1);
-				bonusIcedale1.setBonus(1,1);
-				bonusIcedale1.setBonus(32,1);
-				bonusIcedale1.setBonus(35,1);
-				bonusIcedale1.setBonus(36,1);
-				bonusIcedale1.setBonus(39,5);
-				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.TheCult,300,500,bonusIcedale1));
-				break;
-			case 9:
-				bonusWestaria1.setBonus(5,1);
-				bonusWestaria1.setBonus(1,1);
-				bonusWestaria1.setBonus(2,1);
-				bonusWestaria1.setBonus(9,1);
-				bonusWestaria1.setBonus(0,1);
-				bonusWestaria1.setBonus(3,1);
-				bonusWestaria1.setBonus(1,1);
-				bonusWestaria1.setBonus(4,1);
-				bonusWestaria1.setBonus(10,20);
-				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.Westaria,100,5000,bonusWestaria1));
-				break;
-			}
-			break;
-		case 2:
-			switch(this.m_levelNum) {
-			case 0:
-				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.Westaria,0,0));
-				break;
-			case 1:
-				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.Westaria,0,0));
-				break;
-			case 2:
-				bonusEmpire1.setBonus(41,1);
-				bonusEmpire1.setBonus(43,2);
-				bonusEmpire1.setBonus(0,1);
-				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.TheEmpire,0,0,bonusEmpire1));
-				break;
-			case 3:
-				bonusWestaria1.setBonus(5,1);
-				bonusWestaria1.setBonus(9,1);
-				bonusWestaria1.setBonus(2,1);
-				bonusWestaria1.setBonus(0,1);
-				bonusWestaria1.setBonus(10,10);
-				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.Westaria,0,0,bonusWestaria1));
-				bonusHorde1.setBonus(17,1);
-				bonusHorde1.setBonus(1,1);
-				bonusHorde1.setBonus(20,1);
-				bonusHorde1.setBonus(0,1);
-				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.TheKhaganate,0,0,bonusHorde1));
-				bonusEmpire1.setBonus(41,1);
-				bonusEmpire1.setBonus(43,2);
-				bonusEmpire1.setBonus(0,1);
-				bonusEmpire1.setBonus(2,1);
-				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.TheEmpire,130,100,bonusEmpire1));
-				break;
-			case 4:
-				bonusWestaria1.setBonus(5,1);
-				bonusWestaria1.setBonus(9,1);
-				bonusWestaria1.setBonus(2,1);
-				bonusWestaria1.setBonus(0,1);
-				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.Westaria,0,0,bonusWestaria1));
-				bonusHorde1.setBonus(17,1);
-				bonusHorde1.setBonus(1,1);
-				bonusHorde1.setBonus(20,1);
-				bonusHorde1.setBonus(0,1);
-				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.TheKhaganate,100,0,bonusHorde1));
-				break;
-			case 5:
-				bonusHorde1.setBonus(17,1);
-				bonusHorde1.setBonus(0,1);
-				bonusHorde1.setBonus(1,1);
-				bonusHorde1.setBonus(20,1);
-				bonusHorde1.setBonus(2,1);
-				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.TheKhaganate,100,0,bonusHorde1));
-				break;
-			case 6:
-				bonusHorde1.setBonus(17,1);
-				bonusHorde1.setBonus(19,1);
-				bonusHorde1.setBonus(20,1);
-				bonusHorde1.setBonus(20,1);
-				bonusHorde1.setBonus(21,1);
-				bonusHorde1.setBonus(1,2);
-				bonusHorde1.setBonus(0,1);
-				bonusHorde1.setBonus(2,1);
-				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.TheKhaganate,100,0,bonusHorde1));
-				break;
-			case 7:
-				bonusHorde1.setBonus(17,1);
-				bonusHorde1.setBonus(19,1);
-				bonusHorde1.setBonus(20,1);
-				bonusHorde1.setBonus(20,1);
-				bonusHorde1.setBonus(21,1);
-				bonusHorde1.setBonus(1,2);
-				bonusHorde1.setBonus(0,1);
-				bonusHorde1.setBonus(2,1);
-				bonusHorde1.setBonus(3,1);
-				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.TheKhaganate,100,0,bonusHorde1));
-				break;
-			case 8:
-				bonusWestaria1.setBonus(5,1);
-				bonusWestaria1.setBonus(1,1);
-				bonusWestaria1.setBonus(2,1);
-				bonusWestaria1.setBonus(9,1);
-				bonusWestaria1.setBonus(0,1);
-				bonusWestaria1.setBonus(3,1);
-				bonusWestaria1.setBonus(1,1);
-				bonusWestaria1.setBonus(4,1);
-				bonusWestaria1.setBonus(10,20);
-				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.Westaria,100,600,bonusWestaria1));
-				break;
-			case 9:
-				bonusEmpire1.setBonus(41,1);
-				bonusEmpire1.setBonus(43,1);
-				bonusEmpire1.setBonus(0,2);
-				bonusEmpire1.setBonus(2,1);
-				bonusEmpire1.setBonus(4,1);
-				bonusEmpire1.setBonus(1,1);
-				bonusEmpire1.setBonus(7,100);
-				bonusEmpire1.setBonus(13,20);
-				bonusEmpire1.setBonus(16,20);
-				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.TheEmpire,100,5000,bonusEmpire1));
-				break;
-			}
-			break;
-		case 3:
-			switch(this.m_levelNum) {
-			case 0:
-				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.Westaria,0,0));
-				break;
-			case 1:
-				bonusHorde1.setBonus(17,2);
-				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.TheKhaganate,0,0));
-				break;
-			case 2:
-				bonusWestaria1.setBonus(41,1);
-				bonusWestaria1.setBonus(43,1);
-				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.Westaria,0,0,bonusWestaria1));
-				break;
-			case 3:
-				bonusHorde1.setBonus(17,2);
-				bonusHorde1.setBonus(20,2);
-				bonusHorde1.setBonus(1,1);
-				bonusHorde1.setBonus(0,1);
-				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.TheKhaganate,0,0,bonusHorde1));
-				bonusIcedale1.setBonus(29,1);
-				bonusIcedale1.setBonus(0,1);
-				bonusIcedale1.setBonus(2,1);
-				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.TheCult,0,0,bonusIcedale1));
-				bonusWestaria1.setBonus(41,1);
-				bonusWestaria1.setBonus(43,1);
-				bonusWestaria1.setBonus(0,1);
-				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.Westaria,0,0,bonusWestaria1));
-				break;
-			case 4:
-				bonusIcedale1.setBonus(29,1);
-				bonusIcedale1.setBonus(0,1);
-				bonusIcedale1.setBonus(2,1);
-				bonusIcedale1.setBonus(1,1);
-				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.TheCult,100,0,bonusIcedale1));
-				bonusHorde1.setBonus(17,1);
-				bonusHorde1.setBonus(1,1);
-				bonusHorde1.setBonus(20,1);
-				bonusHorde1.setBonus(0,1);
-				bonusHorde1.setBonus(2,1);
-				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.TheKhaganate,100,0,bonusHorde1));
-				break;
-			case 5:
-				bonusHorde1.setBonus(17,1);
-				bonusHorde1.setBonus(1,1);
-				bonusHorde1.setBonus(20,1);
-				bonusHorde1.setBonus(0,1);
-				bonusHorde1.setBonus(2,1);
-				bonusHorde1.setBonus(21,1);
-				bonusHorde1.setBonus(19,1);
-				bonusHorde1.setBonus(22,1);
-				bonusHorde1.setBonus(23,2);
-				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.TheKhaganate,100,0,bonusHorde1));
-				break;
-			case 6:
-				bonusHorde1.setBonus(17,1);
-				bonusHorde1.setBonus(1,2);
-				bonusHorde1.setBonus(20,1);
-				bonusHorde1.setBonus(0,1);
-				bonusHorde1.setBonus(2,1);
-				bonusHorde1.setBonus(21,1);
-				bonusHorde1.setBonus(19,1);
-				bonusHorde1.setBonus(22,1);
-				bonusHorde1.setBonus(23,2);
-				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.TheKhaganate,100,0,bonusHorde1));
-				bonusIcedale1.setBonus(29,1);
-				bonusIcedale1.setBonus(0,1);
-				bonusIcedale1.setBonus(2,2);
-				bonusIcedale1.setBonus(34,1);
-				bonusIcedale1.setBonus(4,1);
-				bonusIcedale1.setBonus(1,1);
-				bonusIcedale1.setBonus(32,1);
-				bonusIcedale1.setBonus(35,1);
-				bonusIcedale1.setBonus(36,1);
-				bonusIcedale1.setBonus(39,5);
-				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.TheCult,200,0,bonusIcedale1));
-				bonusWestaria1.setBonus(41,1);
-				bonusWestaria1.setBonus(43,1);
-				bonusWestaria1.setBonus(0,2);
-				bonusWestaria1.setBonus(2,1);
-				bonusWestaria1.setBonus(4,1);
-				bonusWestaria1.setBonus(1,1);
-				bonusWestaria1.setBonus(7,50);
-				bonusWestaria1.setBonus(13,20);
-				bonusWestaria1.setBonus(16,20);
-				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.Westaria,70,0,bonusWestaria1));
-				break;
-			case 7:
-				bonusWestaria1.setBonus(43,1);
-				bonusWestaria1.setBonus(41,1);
-				bonusWestaria1.setBonus(0,2);
-				bonusWestaria1.setBonus(1,1);
-				bonusWestaria1.setBonus(2,1);
-				bonusWestaria1.setBonus(4,1);
-				bonusWestaria1.setBonus(7,100);
-				bonusWestaria1.setBonus(13,20);
-				bonusWestaria1.setBonus(16,20);
-				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.Westaria,100,5000,bonusWestaria1));
-				break;
-			case 8:
-				bonusHorde1.setBonus(17,1);
-				bonusHorde1.setBonus(1,2);
-				bonusHorde1.setBonus(20,1);
-				bonusHorde1.setBonus(0,1);
-				bonusHorde1.setBonus(2,1);
-				bonusHorde1.setBonus(21,1);
-				bonusHorde1.setBonus(19,1);
-				bonusHorde1.setBonus(22,1);
-				bonusHorde1.setBonus(23,2);
-				bonusHorde1.setBonus(25,1);
-				bonusHorde1.setBonus(18,1);
-				bonusHorde1.setBonus(24,1);
-				bonusHorde1.setBonus(27,1);
-				bonusHorde1.setBonus(28,1);
-				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.TheKhaganate,100,500,bonusHorde1));
-				break;
-			case 9:
-				bonusIcedale1.setBonus(29,1);
-				bonusIcedale1.setBonus(0,1);
-				bonusIcedale1.setBonus(2,2);
-				bonusIcedale1.setBonus(34,1);
-				bonusIcedale1.setBonus(4,1);
-				bonusIcedale1.setBonus(1,1);
-				bonusIcedale1.setBonus(32,1);
-				bonusIcedale1.setBonus(35,1);
-				bonusIcedale1.setBonus(36,1);
-				bonusIcedale1.setBonus(39,5);
-				enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.TheCult,300,500,bonusIcedale1));
-				break;
-			}
-			break;
-
+		if(enemyPlayers.length == 0) {
+			enemyPlayers.push(this.createCombotantByRace(battle_CombotantRace.TheEmpire,0,0));
 		}
 		return enemyPlayers;
 	}
