@@ -42149,12 +42149,6 @@ level_LevelParser.prototype = {
 		var levelLandClass = "Level" + _levelNum + "Class";
 		var levelMarkerClass = "Level" + _levelNum + "GraphMarkersClass";
 		this.m_graphMarkers = Hlp.FromLevelsC(levelMarkerClass);
-		// 关卡归属数据的烘焙视角：Level1-30 全部按「玩家=紫色帝国」标记
-		// （原版只有一个战役）。绿旗公司(0, 西利亚公国)的视角应反转——
-		// 玩家拥有绿色城堡，亡灵帝国(紫)是入侵方；黑旗公司(3)保持原视角。
-		if(GameApp.gm_ctx_ != null && GameApp.gm_ctx_.company_id == 0) {
-			this.swapMarkerColors(this.m_graphMarkers);
-		}
 		this.parse(this.m_graphMarkers);
 		var def = new level_LevelLandDef();
 		def.levelLandMovieClass = levelLandClass;
@@ -42165,33 +42159,6 @@ level_LevelParser.prototype = {
 		this.m_level.updateCombotantsBuildingStat();
 		this.m_level.createAllLayersView();
 		this.m_level.createPrecalculatedDataForAllKeyNodes();
-	}
-	,swapMarkerColors: function(_marker) {
-		// 紫色(帝国) <-> 绿色(西利亚) 节点互换：绿旗公司(0)的关卡数据是
-		// 原版「玩家=帝国」的烘焙视角，反转让公国玩家拥有公国绿堡、
-		// 亡灵黑塔成为敌军。地貌 view 与城堡 sprite 都由 class_name 推导，
-		// 互换后自动正确。
-		var n = _marker.get_numChildren != null ? _marker.get_numChildren() : 0;
-		var _g = 0;
-		while(_g < n) {
-			var i = _g++;
-			var c = _marker.getChildAt(i);
-			if(c == null) {
-				continue;
-			}
-			var ud = c.userData;
-			if(ud != null && ud.ui_creator_class_name_ != null) {
-				var cn = ud.ui_creator_class_name_;
-				if(cn.indexOf("Purple") >= 0) {
-					ud.ui_creator_class_name_ = cn.split("Purple").join("Green");
-				} else if(cn.indexOf("Green") >= 0) {
-					ud.ui_creator_class_name_ = cn.split("Green").join("Purple");
-				}
-			}
-			if(c.get_numChildren != null && c.get_numChildren() > 0) {
-				this.swapMarkerColors(c);
-			}
-		}
 	}
 	,parse: function(_graphMarkers) {
 		var _g = 0;
@@ -115111,6 +115078,40 @@ ui_TutorialWnd.prototype = {
 			this.m_mcTutoriatText.getChildAt(i).set_visible(false);
 		}
 		iriysoft_helper_Fwh.GetChildV(this.m_mcTutoriatText,["_" + f]).set_visible(true);
+	}
+	,applyCompanyTextOverride: function() {
+		// screens_data 内置教程文案为黑暗帝国(公司3)视角（皇帝陛下/亡灵城堡）；
+		// 绿旗公司(0, 西利亚公国)的教程在运行时覆盖为公国视角文案——
+		// 归属按 race 匹配：公国玩家拥有绿堡、亡灵黑塔是敌军。
+		if(GameApp.gm_ctx_ == null || GameApp.gm_ctx_.company_id != 0) {
+			return;
+		}
+		var override = {
+			"_1": "公爵大人！邻近的要塞被亡灵夺走了！\r我们必须保卫公国的神圣城堡\r\r请点击城堡\r"
+			,"_2": "训练有素的公国军队已经准备就绪\r点击按钮来招募您的第一批部队。"
+			,"_4": "亡灵部队正在行进，公爵大人！\r\r拖动公国战士的图标去攻击他们！\r"
+			,"_5": "万岁！我们恢复了秩序，公爵大人\r现在您会持续获得金币。用它来招募卫兵和弓箭手\r\r不幸的是，一座城堡无法供养超过 2 支小队。\r但如果您夺下这座城镇，您就能招募更多小队。\r"
+			,"_6": "这是一场辉煌的战斗，公爵大人！\r现在最好让您的部队在城镇中停留一段时间，以便他们 \r恢复城镇并补充小队兵力。\r\r之后，把敌人从北方的城堡中赶出去。\r"
+		};
+		var n = this.m_mcTutoriatText.get_numChildren();
+		var _g = 0;
+		while(_g < n) {
+			var i = _g++;
+			var step = this.m_mcTutoriatText.getChildAt(i);
+			var stepName = step.get_name();
+			if(!override.hasOwnProperty(stepName)) {
+				continue;
+			}
+			var cn = step.get_numChildren();
+			var _g1 = 0;
+			while(_g1 < cn) {
+				var j = _g1++;
+				var txt = step.getChildAt(j);
+				if(txt != null && txt.set_text != null) {
+					txt.set_text(override[stepName]);
+				}
+			}
+		}
 	}
 	,CurrFrame: function() {
 		var _g = 1;
