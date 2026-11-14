@@ -16271,27 +16271,26 @@ battle_CombotantData.getCombotantNameChinese = function(_race) {
 		return "无";
 	}
 };
-battle_CombotantData.isDarkEmpireCampaign = function() {
-	// 黑旗(company 3)=黑暗帝国；绿旗(company 0)=初版瑞瓦迪斯帝国。
-	// 两场战役的「玩家色」都是紫(亡灵)，但玩家种族一个是帝国(1)、
-	// 一个是西利亚(2)，所以视图列必须按战役区分，否则归位就反了。
+battle_CombotantData.isLegacyLookCampaign = function() {
+	// 只有绿旗(company 0)沿用初版「名字与美术错位」的映射：初版里玩家种族
+	// 是西利亚(2)却画成亡灵紫、敌人帝国(1)画成绿堡。其余战役必须用归位后的
+	// 映射（帝国=紫、西利亚=绿），否则部落/教会战役里的敌人会跟着变色。
 	try {
-		return GameApp.gm_ctx_ != null && GameApp.gm_ctx_.company_id == 3;
+		return GameApp.gm_ctx_ != null && GameApp.gm_ctx_.company_id == 0;
 	} catch(e) {
 		return false;
 	}
 };
 battle_CombotantData.getLocationVeiwIndex = function(_race) {
 	// RESOURCE_NAMES 列：0=红(部落) 1=紫(亡灵) 2=蓝(教会) 3=绿(西利亚)。
-	// 绿旗(=初版)沿用初版映射：西利亚(2)→紫、帝国(1)→绿；
-	// 黑旗(黑暗帝国)反过来：帝国(1)→紫、西利亚(2)→绿。
+	// 绿旗(初版)：西利亚(2)→紫、帝国(1)→绿；其余：帝国(1)→紫、西利亚(2)→绿。
 	// 两张表必须与 getCombotantRace 互为反函数（LevelParser 用它反推归属）。
-	var dark = battle_CombotantData.isDarkEmpireCampaign();
+	var legacy = battle_CombotantData.isLegacyLookCampaign();
 	switch(_race._hx_index) {
 	case 1:
-		return dark ? 1 : 3;
+		return legacy ? 3 : 1;
 	case 2:
-		return dark ? 3 : 1;
+		return legacy ? 1 : 3;
 	case 3:
 		return 0;
 	case 4:
@@ -16301,16 +16300,16 @@ battle_CombotantData.getLocationVeiwIndex = function(_race) {
 	}
 };
 battle_CombotantData.getCombotantRace = function(_locationIndex) {
-	var dark = battle_CombotantData.isDarkEmpireCampaign();
+	var legacy = battle_CombotantData.isLegacyLookCampaign();
 	switch(_locationIndex) {
 	case 0:
 		return battle_CombotantRace.TheKhaganate;
 	case 1:
-		return dark ? battle_CombotantRace.TheEmpire : battle_CombotantRace.Westaria;
+		return legacy ? battle_CombotantRace.Westaria : battle_CombotantRace.TheEmpire;
 	case 2:
 		return battle_CombotantRace.TheCult;
 	case 3:
-		return dark ? battle_CombotantRace.Westaria : battle_CombotantRace.TheEmpire;
+		return legacy ? battle_CombotantRace.TheEmpire : battle_CombotantRace.Westaria;
 	case 4:
 		return battle_CombotantRace.Bandits;
 	default:
