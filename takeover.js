@@ -5866,6 +5866,62 @@ GameApp.prototype = $extend(AppTemplate.prototype,{
 			haxe_Timer.delay(empireSkin,200);
 			haxe_Timer.delay(empireSkin,700);
 			haxe_Timer.delay(empireSkin,1500);
+			// 黑旗复用公国关卡（数据为西利亚视角），部分关卡（2/5/6/9/10）
+			// 整张地图没有帝国色节点——开局把公国原本的出生城堡划给玩家，
+			// 否则玩家没有任何城堡、无法招募部队。
+			// 注意：CreateBattleScr 之后有一段时间 topState 还是 AlphaTransitionScr，
+			// 单次 250ms 会扑空，必须多道重试（captureNode 有城堡后即幂等）。
+			var ensureEmpireStartCastle = null;
+			ensureEmpireStartCastle = function() {
+				var app0 = GameApp.instance();
+				var top = app0 != null && app0.screenManager != null ? app0.screenManager.get_topState() : null;
+				var battle = top != null && top.m_gameBattle != null ? top.m_gameBattle : null;
+				if(battle == null || battle.m_level == null) {
+					return;
+				}
+				var lvl = battle.m_level;
+				var player = lvl.player();
+				if(player == null) {
+					return;
+				}
+				var myRace = player.getRace()._hx_index;
+				var hasBase = false;
+				var duchyBase = null;
+				var anyCastle = null;
+				var kn = lvl.getKeyNodes().getStorageIterator();
+				while(kn.hasNext()) {
+					var k = kn.next();
+					var co = lvl.getCombotants().getObject(k.owner);
+					if(co == null) {
+						continue;
+					}
+					var r = co.getRace()._hx_index;
+					// 已经拿到任意一座己方据点（城堡/城镇）就不用兜底
+					if(r == myRace && (k.getNodeType()._hx_index == 1 || k.getNodeType()._hx_index == 2)) {
+						hasBase = true;
+						break;
+					}
+					// 公国关卡数据里玩家方是西利亚(2)：接管它的出生据点，
+					// 开局部队的烘焙位置与教程提示都落在这里
+					if(r == 2 && duchyBase == null) {
+						duchyBase = k;
+					}
+					if(k.getNodeType()._hx_index == 1 && anyCastle == null) {
+						anyCastle = k;
+					}
+				}
+				if(hasBase) {
+					return;
+				}
+				var target = duchyBase != null ? duchyBase : anyCastle;
+				if(target != null) {
+					lvl.captureNode(player.description,target);
+				}
+			};
+			haxe_Timer.delay(ensureEmpireStartCastle,250);
+			haxe_Timer.delay(ensureEmpireStartCastle,700);
+			haxe_Timer.delay(ensureEmpireStartCastle,1500);
+			haxe_Timer.delay(ensureEmpireStartCastle,2500);
 		}
 		GameApp.gm_ctx_.profile.selectedCompany().set_curLevel(level_num);
 		scr.mission_over_scr_sg().connect($bind(this,this.OnMissionOverScr));
@@ -5907,6 +5963,18 @@ GameApp.prototype = $extend(AppTemplate.prototype,{
 		var scr = new ui_MissionOverScr(GameApp.gm_ctx_,stats);
 		scr.map_scr_sg().connect($bind(this,this.OnMissionOverMapScr));
 		this.ChangeScreen(scr);
+		// 黑旗的结算屏按帝国皮肤渲染（玩家头像框绿→紫）
+		if(GameApp.gm_ctx_.company_id == 3) {
+			var skinFn = null;
+			skinFn = function() {
+				var app1 = GameApp.instance();
+				if(app1 != null && app1.screenManager != null && app1.screenManager.get_topState() === scr && scr.scr_ != null) {
+					Hlp.ApplyEmpireChrome(scr.scr_);
+				}
+			};
+			haxe_Timer.delay(skinFn,100);
+			haxe_Timer.delay(skinFn,500);
+		}
 	}
 	,OnMissionOverMapScr: function() {
 		if(GameApp.gm_ctx_.profile.selectedCompany().checkShowVictory()) {
@@ -8346,6 +8414,16 @@ Hlp.WrapScreensA = function(name,x,y) {
 	anim_w.set_x(x);
 	anim_w.set_y(y);
 	return anim_w;
+};
+Hlp.battleEmpireSkin = function() {
+	// 黑旗局内（公司 3 的战斗屏）判定：供弹窗/结算屏按帝国皮肤渲染
+	try {
+		var app2 = GameApp.instance();
+		var top = app2 != null && app2.screenManager != null ? app2.screenManager.get_topState() : null;
+		return top != null && top.__class__ != null && top.__class__.__name__ === "ui.BattleScr" && GameApp.gm_ctx_.company_id == 3;
+	} catch(e) {
+		return false;
+	}
 };
 Hlp.ApplyEmpireChrome = function(root) {
 	// 帝国(第4公司)皮肤替换：壁纸底色 235/237/238 → 904(暗紫)，
@@ -14248,7 +14326,12 @@ WindowController.prototype = $extend(iriysoft_core_templates_BaseObject.prototyp
 		this.createWindowEvent(this.m_curWindow.curWindow,true);
 		this.signalShowWindow_.emit(this.m_curWindow);
 		this.m_enable = true;
-		this.m_image.addChild(this.m_curWindow.curWindow.getWindowView());
+		var winView = this.m_curWindow.curWindow.getWindowView();
+		// 黑旗局内的弹窗（我方/敌方城堡窗）按帝国皮肤渲染（绿藤框→紫）
+		if(Hlp.battleEmpireSkin != null && Hlp.battleEmpireSkin()) {
+			Hlp.ApplyEmpireChrome(winView);
+		}
+		this.m_image.addChild(winView);
 		if(((_newWindow.nodeContent) instanceof level_FKeyNodeContent)) {
 			var keyNode = _newWindow.nodeContent;
 			keyNode.addIndicatorsView(this.m_image);
@@ -16183,11 +16266,15 @@ battle_CombotantData.getCombotantNameChinese = function(_race) {
 	}
 };
 battle_CombotantData.getLocationVeiwIndex = function(_race) {
+	// 帝国(1)与西利亚(2)的视图列互换：RESOURCE_NAMES 列 1=紫色城堡、
+	// 列 3=绿色城堡，原映射把帝国指向列 3（绿堡视图）、西利亚指向
+	// 列 1（紫堡视图），导致黑旗玩家的主城窗/特写全部显示西利亚内容。
+	// 互换后：帝国=列1(紫堡+岩地貌)、西利亚=列3(绿堡+草地)。
 	switch(_race._hx_index) {
 	case 1:
-		return 3;
-	case 2:
 		return 1;
+	case 2:
+		return 3;
 	case 3:
 		return 0;
 	case 4:
@@ -16201,11 +16288,11 @@ battle_CombotantData.getCombotantRace = function(_locationIndex) {
 	case 0:
 		return battle_CombotantRace.TheKhaganate;
 	case 1:
-		return battle_CombotantRace.Westaria;
+		return battle_CombotantRace.TheEmpire;
 	case 2:
 		return battle_CombotantRace.TheCult;
 	case 3:
-		return battle_CombotantRace.TheEmpire;
+		return battle_CombotantRace.Westaria;
 	case 4:
 		return battle_CombotantRace.Bandits;
 	default:
@@ -41480,28 +41567,6 @@ level_LevelLand.prototype = $extend(iriysoft_core_templates_DisposableObject.pro
 			var i = _g++;
 			landID = i;
 			this.updateLandObjectsView(mcLevel,landID,this.m_def.locationData[i]);
-		}
-		// 帝国(第4阵营)：关卡地形数据只有公国绿色版（31-40 无专属地形），
-		// 但每个地貌块动画都是 4 帧色组（1沙/2草/3雪/4岩）——帧4是原版
-		// 预留的帝国黑岩版。这里把全部 4 帧地貌动画切到帧4，公国等其余
-		// 阵营不受影响。
-		if(GameApp.gm_ctx_ != null && GameApp.gm_ctx_.company_id == 3) {
-			var walkLand = null;
-			walkLand = function(o) {
-				if(o == null) {
-					return;
-				}
-				if(o.__class__ != null && o.__class__.__name__ === "iriysoft.graphic.IsfRasterAnimationNME" && o.m_totalFrame == 4) {
-					o.gotoFrame(4);
-					o.stop();
-				}
-				var n = o.get_numChildren != null ? o.get_numChildren() : 0;
-				var _g2 = 0;
-				while(_g2 < n) {
-					walkLand(o.getChildAt(_g2++));
-				}
-			};
-			walkLand(mcLevel);
 		}
 	}
 	,updateLandObjectsView: function(_mapContent,_landID,_typeID) {
@@ -114561,6 +114626,10 @@ var ui_TutorialWnd = function(_refBattle,_levelID) {
 	if(_levelID == null) {
 		_levelID = 0;
 	}
+	// 黑旗复用公国关卡，levelUID 31-40 映射回教程步号 1-10（否则被跳过）
+	if(_levelID >= 31 && _levelID <= 40) {
+		_levelID -= 30;
+	}
 	if(_refBattle != null) {
 		this.initHelpScreen(_refBattle,_levelID);
 	}
@@ -114613,37 +114682,26 @@ ui_TutorialWnd.prototype = {
 		this.GotoAndStop(1);
 		iriysoft_helper_Fwh.GetChildC(this.ref_helpWindow,["mcPanel"]).addChild(this.m_mcTutoriatText);
 		this.applyCompanyTextOverride();
+		this.hideArrowsForEmpire();
 	}
-	,applyCompanyTextOverride: function() {
-		// screens_data 内置的教程文案是初版「玩家=亡灵帝国」视角（皇帝陛下）；
-		// 绿旗公司(0, 西利亚公国)的教程用公国视角文案——与归属翻转
-		// （公国玩家拥有绿堡、亡灵黑塔是敌军）配套。
-		if(GameApp.gm_ctx_ == null || GameApp.gm_ctx_.company_id != 0) {
+	,hideArrowsForEmpire: function() {
+		// 教程箭头是照公国(西利亚视角)关卡布局烘焙的：黑旗玩家(帝国)的出生
+		// 城堡在相反一侧，箭头会指向敌城（第 1 步"请点击城堡"、第 6 步
+		// "把敌人从北方城堡赶出去"都反了）。黑旗局内只保留文字、隐藏箭头。
+		if(GameApp.gm_ctx_ == null || GameApp.gm_ctx_.company_id != 3 || this.m_mcTutoriatText == null) {
 			return;
 		}
-		var override = {
-			"_1": "公爵大人！邻近的要塞被亡灵夺走了！\r我们必须保卫公国的神圣城堡\r\r请点击城堡\r"
-			,"_2": "训练有素的公国军队已经准备就绪\r点击按钮来招募您的第一批部队。"
-			,"_4": "亡灵部队正在行进，公爵大人！\r\r拖动公国战士的图标去攻击他们！\r"
-			,"_5": "万岁！我们恢复了秩序，公爵大人\r现在您会持续获得金币。用它来招募卫兵和弓箭手\r\r不幸的是，一座城堡无法供养超过 2 支小队。\r但如果您夺下这座城镇，您就能招募更多小队。\r"
-			,"_6": "这是一场辉煌的战斗，公爵大人！\r现在最好让您的部队在城镇中停留一段时间，以便他们 \r恢复城镇并补充小队兵力。\r\r之后，把敌人从北方的城堡中赶出去。\r"
-		};
 		var n = this.m_mcTutoriatText.get_numChildren();
 		var _g = 0;
 		while(_g < n) {
-			var i = _g++;
-			var step = this.m_mcTutoriatText.getChildAt(i);
-			var stepName = step.get_name();
-			if(!override.hasOwnProperty(stepName)) {
-				continue;
-			}
-			var cn = step.get_numChildren();
+			var step = this.m_mcTutoriatText.getChildAt(_g++);
+			var cn = step.get_numChildren != null ? step.get_numChildren() : 0;
 			var _g1 = 0;
 			while(_g1 < cn) {
-				var j = _g1++;
-				var txt = step.getChildAt(j);
-				if(txt != null && txt.set_text != null) {
-					txt.set_text(override[stepName]);
+				// 每步只有两类子节点：文案(IsfTextFieldNME) 与箭头(IsfPartsAnimationNME)
+				var c = step.getChildAt(_g1++);
+				if(c != null && c.__class__ != null && c.__class__.__name__ === "iriysoft.graphic.IsfPartsAnimationNME") {
+					c.set_visible(false);
 				}
 			}
 		}
@@ -114659,11 +114717,13 @@ ui_TutorialWnd.prototype = {
 	}
 	,applyCompanyTextOverride: function() {
 		// screens_data 内置教程文案为黑暗帝国(公司3)视角（皇帝陛下/亡灵城堡）；
-		// 绿旗公司(0, 西利亚公国)的教程在运行时覆盖为公国视角文案——
-		// 归属按 race 匹配：公国玩家拥有绿堡、亡灵黑塔是敌军。
+		// 绿旗公司(0, 西利亚公国)的教程在运行时覆盖为公国视角文案。
+		// 注意：两套教程的步骤名都叫 _1.._9，第 1 关的整段文案只能套在第 1 关，
+		// 否则第 2 关（建农场）会被覆盖成第 1 关（点城堡）的指令——只做称谓替换。
 		if(GameApp.gm_ctx_ == null || GameApp.gm_ctx_.company_id != 0) {
 			return;
 		}
+		var termSwap = this.m_levelID != 1;
 		var override = {
 			"_1": "公爵大人！邻近的要塞被亡灵夺走了！\r我们必须保卫公国的神圣城堡\r\r请点击城堡\r"
 			,"_2": "训练有素的公国军队已经准备就绪\r点击按钮来招募您的第一批部队。"
@@ -114677,7 +114737,7 @@ ui_TutorialWnd.prototype = {
 			var i = _g++;
 			var step = this.m_mcTutoriatText.getChildAt(i);
 			var stepName = step.get_name();
-			if(!override.hasOwnProperty(stepName)) {
+			if(!termSwap && !override.hasOwnProperty(stepName)) {
 				continue;
 			}
 			var cn = step.get_numChildren();
@@ -114685,8 +114745,19 @@ ui_TutorialWnd.prototype = {
 			while(_g1 < cn) {
 				var j = _g1++;
 				var txt = step.getChildAt(j);
-				if(txt != null && txt.set_text != null) {
+				if(txt == null || txt.set_text == null) {
+					continue;
+				}
+				if(!termSwap) {
 					txt.set_text(override[stepName]);
+					continue;
+				}
+				// 第 2 关起：保留原步骤指令，只把帝国称谓换成公国称谓
+				if(txt.get_text != null) {
+					var cur = String(txt.get_text());
+					if(cur.indexOf("皇帝陛下") >= 0) {
+						txt.set_text(cur.split("皇帝陛下").join("公爵大人"));
+					}
 				}
 			}
 		}

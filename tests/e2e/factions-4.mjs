@@ -187,6 +187,70 @@ assert.equal(battle.screen, 'ui.BattleScr', 'battle screen entered from the empi
 assert.equal(battle.playerRace, 1, 'player plays TheEmpire');
 assert.equal(battle.enemyRace, 2, 'first empire level fights the duchy (Westaria)');
 
+// 4b) 黑旗复用公国关卡：第 2 关整张地图没有帝国色节点，开局必须自动接管
+//     公国原本的出生城堡（否则玩家无城堡、无法招募部队）。
+//     同时黑旗教程的箭头是按公国布局烘焙的，必须隐藏（会指向敌城）。
+await page.goto(`http://localhost:${srv.port}/index.html`, { waitUntil: 'load' });
+await page.waitForFunction(() => window.TakeoverNet && window.TakeoverNet.test, null, { timeout: 45000 });
+for (let i = 0; i < 30; i++) {
+  const ready = await page.evaluate(() => { try { return !!window.TakeoverNet.test.gameApp(); } catch { return false; } }).catch(() => false);
+  if (ready) break;
+  await page.mouse.click(640, 600).catch(() => {});
+  await page.waitForTimeout(1500);
+}
+await page.evaluate(() => { if (window.hideUpdatePopup) window.hideUpdatePopup(); }).catch(() => {});
+await page.evaluate(() => {
+  const scr = window.TakeoverNet.test.gameApp().screenManager.get_topState();
+  scr.OnStartEmpire(scr.choose_.getChildByName('button_start_3_'));
+});
+await page.waitForFunction(() => {
+  const scr = window.TakeoverNet.test.gameApp().screenManager.get_topState();
+  return scr && scr.__class__ && scr.__class__.__name__ === 'ui.MapScr';
+}, null, { timeout: 30000 });
+await page.waitForTimeout(600);
+await page.evaluate(() => window.TakeoverNet.test.gameApp().screenManager.get_topState().game_scr_sg_.emit(1));
+const enteredL2 = await page.waitForFunction(() => {
+  const scr = window.TakeoverNet.test.gameApp().screenManager.get_topState();
+  return scr && scr.__class__ && scr.__class__.__name__ === 'ui.BattleScr';
+}, null, { timeout: 120000 }).then(() => true).catch(() => false);
+assert.ok(enteredL2, 'second empire level enters the battle');
+await page.waitForTimeout(3000);
+const l2 = await page.evaluate(() => {
+  const scr = window.TakeoverNet.test.gameApp().screenManager.get_topState();
+  const battle = scr.m_gameBattle != null ? scr.m_gameBattle : scr.battle_;
+  const lvl = battle.m_level;
+  const pr = lvl.player().getRace()._hx_index;
+  // 第 2 关公国玩家的出生据点是一座营地(type 2)，不是城堡——两者都算己方基地
+  let myBases = 0, nullOwners = 0;
+  const it = lvl.getKeyNodes().getStorageIterator();
+  while (it.hasNext()) {
+    const k = it.next();
+    const co = lvl.getCombotants().getObject(k.owner);
+    if (co == null) { nullOwners++; continue; }
+    const t = k.getNodeType()._hx_index;
+    if ((t === 1 || t === 2) && co.getRace()._hx_index === pr) myBases++;
+  }
+  // 教程浮层：黑旗不该出现会指错方向的烘焙箭头
+  let visibleArrows = 0, tutorial = !!scr.tutorial_wnd_ && !!scr.tutorial_wnd_.m_mcTutoriatText;
+  if (tutorial) {
+    const root = scr.tutorial_wnd_.m_mcTutoriatText;
+    const walk = (o) => {
+      const n = o.get_numChildren ? o.get_numChildren() : 0;
+      for (let i = 0; i < n; i++) {
+        const c = o.getChildAt(i);
+        if (c.__class__ && c.__class__.__name__ === 'iriysoft.graphic.IsfPartsAnimationNME' && c.get_visible()) visibleArrows++;
+        walk(c);
+      }
+    };
+    walk(root);
+  }
+  return { myBases, nullOwners, tutorial, visibleArrows, playerRace: pr };
+});
+assert.ok(l2.myBases >= 1, `empire takes over the duchy's starting camp on level 2 (got ${l2.myBases})`);
+assert.equal(l2.nullOwners, 0, 'no owner-less key nodes on level 2');
+assert.equal(l2.tutorial, true, 'empire still gets the tutorial text layer');
+assert.equal(l2.visibleArrows, 0, `empire tutorial hides the duchy-baked arrows (got ${l2.visibleArrows})`);
+
 // 5) 存档：新格式往返 + 旧格式（3 阵营）向后兼容
 const save = await page.evaluate(() => {
   const ctx = window.TakeoverNet.test.ctx();
