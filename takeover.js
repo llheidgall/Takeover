@@ -8436,7 +8436,13 @@ Hlp.ApplyEmpireChrome = function(root) {
 	if(root == null) {
 		return;
 	}
-	var remap = { "235":"904", "237":"904", "238":"904", "285":"905", "286":"905", "287":"905", "64":"906" };
+	// 907-921 是从 DLC(DarkEmpire) 图集取来的「黑暗帝国」暗化件：
+	// 枯树/灰岩峰/枯草(423/419/389)、暗红划痕(61)、灰绿盾(101)、
+	// 紫色色块(308/309/310/339)、黑竖条(331)、暗红条(317/392)、
+	// 绿点(302/303)、灰色人像框(175)。只在 company 3 生效。
+	var remap = { "235":"904", "237":"904", "238":"904", "285":"905", "286":"905", "287":"905", "64":"906",
+		"61":"907", "101":"908", "175":"909", "302":"910", "303":"911", "308":"912", "309":"913",
+		"310":"914", "317":"915", "331":"916", "339":"917", "389":"918", "392":"919", "419":"920", "423":"921" };
 	var walk = null;
 	walk = function(o) {
 		if(o == null) {
@@ -16265,16 +16271,27 @@ battle_CombotantData.getCombotantNameChinese = function(_race) {
 		return "无";
 	}
 };
+battle_CombotantData.isDarkEmpireCampaign = function() {
+	// 黑旗(company 3)=黑暗帝国；绿旗(company 0)=初版瑞瓦迪斯帝国。
+	// 两场战役的「玩家色」都是紫(亡灵)，但玩家种族一个是帝国(1)、
+	// 一个是西利亚(2)，所以视图列必须按战役区分，否则归位就反了。
+	try {
+		return GameApp.gm_ctx_ != null && GameApp.gm_ctx_.company_id == 3;
+	} catch(e) {
+		return false;
+	}
+};
 battle_CombotantData.getLocationVeiwIndex = function(_race) {
-	// 帝国(1)与西利亚(2)的视图列互换：RESOURCE_NAMES 列 1=紫色城堡、
-	// 列 3=绿色城堡，原映射把帝国指向列 3（绿堡视图）、西利亚指向
-	// 列 1（紫堡视图），导致黑旗玩家的主城窗/特写全部显示西利亚内容。
-	// 互换后：帝国=列1(紫堡+岩地貌)、西利亚=列3(绿堡+草地)。
+	// RESOURCE_NAMES 列：0=红(部落) 1=紫(亡灵) 2=蓝(教会) 3=绿(西利亚)。
+	// 绿旗(=初版)沿用初版映射：西利亚(2)→紫、帝国(1)→绿；
+	// 黑旗(黑暗帝国)反过来：帝国(1)→紫、西利亚(2)→绿。
+	// 两张表必须与 getCombotantRace 互为反函数（LevelParser 用它反推归属）。
+	var dark = battle_CombotantData.isDarkEmpireCampaign();
 	switch(_race._hx_index) {
 	case 1:
-		return 1;
+		return dark ? 1 : 3;
 	case 2:
-		return 3;
+		return dark ? 3 : 1;
 	case 3:
 		return 0;
 	case 4:
@@ -16284,15 +16301,16 @@ battle_CombotantData.getLocationVeiwIndex = function(_race) {
 	}
 };
 battle_CombotantData.getCombotantRace = function(_locationIndex) {
+	var dark = battle_CombotantData.isDarkEmpireCampaign();
 	switch(_locationIndex) {
 	case 0:
 		return battle_CombotantRace.TheKhaganate;
 	case 1:
-		return battle_CombotantRace.TheEmpire;
+		return dark ? battle_CombotantRace.TheEmpire : battle_CombotantRace.Westaria;
 	case 2:
 		return battle_CombotantRace.TheCult;
 	case 3:
-		return battle_CombotantRace.Westaria;
+		return dark ? battle_CombotantRace.Westaria : battle_CombotantRace.TheEmpire;
 	case 4:
 		return battle_CombotantRace.Bandits;
 	default:
@@ -22839,7 +22857,9 @@ data_LevelInfo.prototype = {
 		return levelUID;
 	}
 	,getMissionCaption: function() {
-		switch(this.m_companyId) {
+		// 绿旗(0)=初版瑞瓦迪斯帝国：沿用帝国线文案（case 3 那张表），
+		// 公国(西利亚)在这套设定里是敌方阵营，不再作为可选战役（docs 第九节）。
+		switch(this.m_companyId == 0 ? 3 : this.m_companyId) {
 
 		case 0:
 			switch(this.m_levelNum) {
@@ -22961,7 +22981,8 @@ data_LevelInfo.prototype = {
 		return "> CAPTION <";
 	}
 	,getMissionText: function() {
-		switch(this.m_companyId) {
+		// 同上：绿旗复用帝国线描述
+		switch(this.m_companyId == 0 ? 3 : this.m_companyId) {
 
 		case 0:
 			switch(this.m_levelNum) {
@@ -111677,7 +111698,12 @@ progress_CompanyProgress.prototype = $extend(base_BObject.prototype,{
 	,resetSkillSet: function() {
 		var _race = this.m_info.getRace();
 		var tmp;
-		switch(_race._hx_index) {
+		// 绿旗(0)在初版里是瑞瓦迪斯帝国，用的是亡灵条令套（E_*）；
+		// 它的种族仍是西利亚(2)，所以这里按「公司」而不是种族取套。
+		if(this.m_info.id() == 0) {
+			tmp = new metagame_RaceEdicts(battle_CombotantRace.TheEmpire,[]);
+		} else {
+			switch(_race._hx_index) {
 		case 2:
 			tmp = new metagame_RaceEdicts(battle_CombotantRace.Westaria,[[metagame_Edict.W_THE_LORDS_CHURCH,metagame_Edict.W_DUCAL_SOVEREIGNITY],[metagame_Edict.W_CALL_FOR_THE_CRUSADE,metagame_Edict.W_TOWN_GUILDS],[metagame_Edict.W_THE_ZEALOTS_ORDER,metagame_Edict.W_MECHANICS_RESEARCH],[metagame_Edict.W_HEROIC_EPOS,metagame_Edict.W_REGULAR_TOURNAMENTS],[metagame_Edict.W_LEGION]]);
 			break;
@@ -111687,8 +111713,9 @@ progress_CompanyProgress.prototype = $extend(base_BObject.prototype,{
 		case 4:
 			tmp = new metagame_RaceEdicts(battle_CombotantRace.TheCult,[[metagame_Edict.I_ARCANE_FROST,metagame_Edict.I_DECLARATION_OF_INDEPENDENCE],[metagame_Edict.I_ARTISIANS_GUILD,metagame_Edict.I_REBEL_ARMY],[metagame_Edict.I_MAGIC_LIBRARY,metagame_Edict.I_LIBERATION_ARMY],[metagame_Edict.I_MAGIC_ACADEMY,metagame_Edict.I_BREAK_IN_THE_REPTILES],[metagame_Edict.I_GIANT_CONSTRUCTION]]);
 			break;
-		default:
-			tmp = new metagame_RaceEdicts(_race,[]);
+			default:
+				tmp = new metagame_RaceEdicts(_race,[]);
+			}
 		}
 		this.m_raceEdicts = tmp;
 		(js_Boot.__cast(this.m_raceEdicts.getEdicts()[0][0] , metagame_Edict)).setDefaultPoints(1);
@@ -112303,7 +112330,7 @@ ui_BadgesScr.prototype = $extend(GameScreen.prototype,{
 		back.gotoFrame(this.gm_ctx_.profile.selectedCompany().info().number() + 1);
 		back.stop();
 		if(this.gm_ctx_.profile.selectedCompany().info().number() == 3) {
-			Hlp.ApplyEmpireChrome(back);
+			Hlp.ApplyEmpireChrome(this.scr_);
 		}
 		this.pages_ = Math.ceil(progress_Badges.BADGES_IDS.length / ui_BadgesScr.kBadgesPerPage);
 		this.Update();
@@ -112660,7 +112687,7 @@ ui_CongratsScr.prototype = $extend(GameScreen.prototype,{
 		var company_index = this.gm_ctx_.profile.selectedCompany().info().number();
 		iriysoft_helper_Fwh.ChildGotoAndStop(this.main_l_,["back_"],company_index + 1);
 		if(company_index == 3) {
-			Hlp.ApplyEmpireChrome(iriysoft_helper_Fwh.GetChildA(this.main_l_,["back_"]));
+			Hlp.ApplyEmpireChrome(this.scr_);
 		}
 		var _g = 0;
 		var _g1 = ui_CongratsScr.kChilds;
@@ -112752,7 +112779,7 @@ ui_EdictsScr.prototype = $extend(GameScreen.prototype,{
 		back.gotoFrame(this.gm_ctx_.profile.selectedCompany().info().number() + 1);
 		back.stop();
 		if(this.gm_ctx_.profile.selectedCompany().info().number() == 3) {
-			Hlp.ApplyEmpireChrome(back);
+			Hlp.ApplyEmpireChrome(this.scr_);
 		}
 		back.signalTouch.addSlot($bind(this,this.OnBackTouch));
 		this.main_l_.SetTextRoot();
@@ -113498,7 +113525,7 @@ ui_MapScr.prototype = $extend(GameScreen.prototype,{
 		back.gotoFrame(this.gm_ctx_.profile.selectedCompany().info().number() + 1);
 		back.stop();
 		if(this.gm_ctx_.profile.selectedCompany().info().number() == 3) {
-			Hlp.ApplyEmpireChrome(back);
+			Hlp.ApplyEmpireChrome(this.scr_);
 		}
 		back.touchable = true;
 		back.signalTouch.addSlot($bind(this,this.OnBackTouch));
@@ -113699,7 +113726,9 @@ ui_MapScr.prototype = $extend(GameScreen.prototype,{
 			var k = keys[_g1++];
 			clone[k] = srcTile[k];
 		}
-		clone.tileIndex = (race == 1) ? "902" : "903";
+		// 绿旗(0)=初版瑞瓦迪斯帝国，地图徽章也用黑钟；只有帝国(race 1)/绿旗走黑钟
+		var imperialCrest = (race == 1) || (this.gm_ctx_.company_id == 0);
+		clone.tileIndex = imperialCrest ? "902" : "903";
 		found.animTarget.setImagePointer(clone);
 	}
 	,ApplyEmpireCrestBell: function(panel,path) {
@@ -113791,7 +113820,7 @@ ui_MapScr.prototype = $extend(GameScreen.prototype,{
 		// mcPlayerCrest 是 CrestSet 纹章符号，按玩家种族映射到正确帧（否则公国显示成部落/帝国纹章）
 		var playerRace = this.gm_ctx_.profile.selectedCompany().info().getRace();
 		iriysoft_helper_Fwh.ChildGotoAndStop(this.cur_level_info_panel_,["mcPlayerCrest"],data_CompanyInfo.getCrestFrameNum(playerRace));
-		if(playerRace._hx_index == 1) {
+		if(playerRace._hx_index == 1 || this.gm_ctx_.company_id == 0) {
 			this.ApplyEmpireCrestBell(this.cur_level_info_panel_,["mcPlayerCrest"]);
 		}
 		var enemyPlayers = lvlInfo.createEnemyPlayers();
@@ -113840,12 +113869,12 @@ ui_MapScr.prototype = $extend(GameScreen.prototype,{
 	,campaignTitle: function() {
 		// 阵营 -> 战役标题。帝国(3)复用公国地图，但标题是自己的。
 		switch(this.gm_ctx_.company_id) {
-		case 0: return "西利亚公国战役";
+		case 0: return "瑞瓦迪斯战役";
 		case 1: return "卡瑞米森战役";
 		case 2: return "艾斯得雷战役";
 		case 3: return "黑暗帝国战役";
 		}
-		return "西利亚公国战役";
+		return "瑞瓦迪斯战役";
 	}
 	,InitTerrirtories: function() {
 		var territory = null;
@@ -114060,7 +114089,7 @@ ui_MissionOverScr.prototype = $extend(GameScreen.prototype,{
 		var company_index = this.gm_ctx_.profile.selectedCompany().info().number();
 		iriysoft_helper_Fwh.ChildGotoAndStop(this.main_l_,["back_"],company_index + 1);
 		if(company_index == 3) {
-			Hlp.ApplyEmpireChrome(iriysoft_helper_Fwh.GetChildA(this.main_l_,["back_"]));
+			Hlp.ApplyEmpireChrome(this.scr_);
 		}
 		iriysoft_helper_Fwh.ButtonInitByName(this.scr_,"button_done_",$bind(this,this.OnDone),this.gm_ctx_.gui_snd,"好的");
 		iriysoft_helper_Fwh.GetChildT(this.main_l_,["mcTimeMessage","txtResultMessage"]).set_htmlText("游戏时间 <FONT COLOR='#00CBFF'>" + this.makeTimeText(this.stats_.missionTime) + "</FONT>");
@@ -114681,7 +114710,8 @@ ui_TutorialWnd.prototype = {
 		}
 		this.GotoAndStop(1);
 		iriysoft_helper_Fwh.GetChildC(this.ref_helpWindow,["mcPanel"]).addChild(this.m_mcTutoriatText);
-		this.applyCompanyTextOverride();
+		// 绿旗(0)=初版瑞瓦迪斯帝国，教程直接用 screens_data 内置的帝国文案，
+		// 不再做公国口吻覆盖（docs 第九节）。
 		this.hideArrowsForEmpire();
 	}
 	,hideArrowsForEmpire: function() {
@@ -114714,53 +114744,6 @@ ui_TutorialWnd.prototype = {
 			this.m_mcTutoriatText.getChildAt(i).set_visible(false);
 		}
 		iriysoft_helper_Fwh.GetChildV(this.m_mcTutoriatText,["_" + f]).set_visible(true);
-	}
-	,applyCompanyTextOverride: function() {
-		// screens_data 内置教程文案为黑暗帝国(公司3)视角（皇帝陛下/亡灵城堡）；
-		// 绿旗公司(0, 西利亚公国)的教程在运行时覆盖为公国视角文案。
-		// 注意：两套教程的步骤名都叫 _1.._9，第 1 关的整段文案只能套在第 1 关，
-		// 否则第 2 关（建农场）会被覆盖成第 1 关（点城堡）的指令——只做称谓替换。
-		if(GameApp.gm_ctx_ == null || GameApp.gm_ctx_.company_id != 0) {
-			return;
-		}
-		var termSwap = this.m_levelID != 1;
-		var override = {
-			"_1": "公爵大人！邻近的要塞被亡灵夺走了！\r我们必须保卫公国的神圣城堡\r\r请点击城堡\r"
-			,"_2": "训练有素的公国军队已经准备就绪\r点击按钮来招募您的第一批部队。"
-			,"_4": "亡灵部队正在行进，公爵大人！\r\r拖动公国战士的图标去攻击他们！\r"
-			,"_5": "万岁！我们恢复了秩序，公爵大人\r现在您会持续获得金币。用它来招募卫兵和弓箭手\r\r不幸的是，一座城堡无法供养超过 2 支小队。\r但如果您夺下这座城镇，您就能招募更多小队。\r"
-			,"_6": "这是一场辉煌的战斗，公爵大人！\r现在最好让您的部队在城镇中停留一段时间，以便他们 \r恢复城镇并补充小队兵力。\r\r之后，把敌人从北方的城堡中赶出去。\r"
-		};
-		var n = this.m_mcTutoriatText.get_numChildren();
-		var _g = 0;
-		while(_g < n) {
-			var i = _g++;
-			var step = this.m_mcTutoriatText.getChildAt(i);
-			var stepName = step.get_name();
-			if(!termSwap && !override.hasOwnProperty(stepName)) {
-				continue;
-			}
-			var cn = step.get_numChildren();
-			var _g1 = 0;
-			while(_g1 < cn) {
-				var j = _g1++;
-				var txt = step.getChildAt(j);
-				if(txt == null || txt.set_text == null) {
-					continue;
-				}
-				if(!termSwap) {
-					txt.set_text(override[stepName]);
-					continue;
-				}
-				// 第 2 关起：保留原步骤指令，只把帝国称谓换成公国称谓
-				if(txt.get_text != null) {
-					var cur = String(txt.get_text());
-					if(cur.indexOf("皇帝陛下") >= 0) {
-						txt.set_text(cur.split("皇帝陛下").join("公爵大人"));
-					}
-				}
-			}
-		}
 	}
 	,CurrFrame: function() {
 		var _g = 1;
