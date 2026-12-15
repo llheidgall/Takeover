@@ -1,0 +1,6 @@
+command.txt
+ui/level8_visualizer.html
+*.zip
+node_modules/
+logs/
+.workbuddy/

@@ -1,0 +1,20 @@
+{
+  "name": "takeover-multiplayer",
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/unit/*.test.mjs",
+    "start": "node server/server.js",
+    "test:e2e": "node tests/e2e/run-all.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "description": "",
+  "dependencies": {
+    "ws": "^8.21.3"
+  },
+  "devDependencies": {
+    "playwright": "^1.63.0"
+  }
+}
