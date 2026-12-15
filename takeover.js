@@ -117817,6 +117817,208 @@ ui_WaitScr.kStageWait = 2;
 ui_WaitScr.kStageShow = 3;
 ui_WaitScr.kStageEnd = 4;
 ApplicationMain.main();
+/*__TAKEOVER_NET_BRIDGE__*/
+;(function(){ try {
+// TakeoverNet bridge — injected by tools/inject-bridge.mjs into takeover.js,
+// runs inside the Haxe IIFE after ApplicationMain.main(); all Haxe closure
+// vars ($hxClasses, GameApp, ui_BattleScr, ...) are in scope here.
+var HX = $hxClasses;
+var TK = window.TakeoverNet = {
+  active: false,
+  matchConfig: null,
+  level: null,
+  battleScr: null,
+  applyingRemote: false,
+  hooks: { onCommand: null, onMissionOver: null, onBattleReady: null },
+  test: {},
+};
+
+// ---- activation: countdown then deep-start the battle ----
+TK.activate = function (cfg) {
+  TK.matchConfig = cfg; TK.active = true;
+  setTimeout(function () {
+    try { GameApp.instance().CreateBattleScr(cfg.levelId); }
+    catch (e) { console.error('[TakeoverNet] deep start failed', e); TK.active = false; }
+  }, cfg.startInMs || 3000);
+};
+
+// ---- patch 1: battle init (race mirror + lockAI + no tutorial) ----
+var BattleScrProto = ui_BattleScr.prototype;
+var origInitBattleBlock = BattleScrProto.initBattleBlock;
+
+BattleScrProto.initBattleBlock = function () {
+  if (!TK.active) { return origInitBattleBlock.call(this); }
+
+  var batDef = new GameBattleDef();
+  batDef.resManager = this.m_def.resManager;
+  batDef.mouseDeveice = this.m_def.mouseDev;
+  batDef.keyboardDevice = this.m_def.keyboardDev;
+  var lvlInf = data_LevelInfo.create(this.m_def.profile.selectedCompany().info().id(), this.m_levelNum);
+  batDef.levelNum = this.m_levelNum;
+  batDef.levelUID = lvlInf.getLevelUID();
+  var localPlayer = this.m_def.profile.selectedCompany().createPlayer(lvlInf);
+  var enemies = lvlInf.createEnemyPlayers();
+  if (TK.matchConfig.team === 1) {          // guest plays the level's enemy side
+    batDef.player = enemies[0];
+    batDef.enemyPlayers = [localPlayer];
+  } else {
+    batDef.player = localPlayer;
+    batDef.enemyPlayers = [enemies[0]];
+  }
+  batDef.refHintLayer = new hud_item_HintLayer();
+  ui_BattleScr.game_panel_c_.addChild(batDef.refHintLayer.image());
+  this.m_gameBattle = new GameBattle(batDef);
+  this.m_gameBattle.signalUpdatedLevelStatistic().connect($bind(this, this.onUpdatedLevelStatistic));
+  this.m_gameBattle.signalMissionOver().connect(function (stat) { TK._onMissionOver(stat); });
+  ui_BattleScr.battle_c_.addChildAt(this.m_gameBattle.image(), 0);
+  this.tutorial_wnd_ = null;                // no tutorial in net battles
+
+  TK.battleScr = this;
+  TK.level = this.m_gameBattle.m_level;
+  TK.level.lockAI = true;                   // suppress scripted enemy AI (same mechanism tutorials use)
+  TK._wireCapture();
+  if (TK.hooks.onBattleReady) TK.hooks.onBattleReady(TK.level);
+};
+
+TK._onMissionOver = function (stat) {
+  if (!TK.active || !TK.level) return;
+  var win = TK.level.getMissionStat().missionOverStatus === battle_stat_MissionStats.MISSION_COMPLETE;
+  if (TK.hooks.onMissionOver) TK.hooks.onMissionOver(win);
+  TK.active = false;
+};
+
+// skip tutorials while a net battle is being set up
+var origSkipTutorial = GameBattle.SkipTutorial;
+GameBattle.SkipTutorial = function (uid) { return TK.active ? true : origSkipTutorial(uid); };
+
+// in net mode, the screen's own onMissionOver must not write campaign progress
+var origOnMissionOver = BattleScrProto.onMissionOver;
+BattleScrProto.onMissionOver = function (stat) {
+  if (TK.active) return;
+  return origOnMissionOver.call(this, stat);
+};
+
+// ---- probe API for E2E tests ----
+TK.test.nodeOwners = function () {
+  var out = [], it = TK.level.getKeyNodes().getStorageIterator();
+  while (it.hasNext()) {
+    var kn = it.next();
+    out.push({ owner: TK.descKey(kn.owner), hp: kn.getHP() });
+  }
+  return out;
+};
+TK.test.playerRaceIdx = function () { return TK.level.player().getRace()._hx_index; };
+TK.test.enemyRaceIdx = function () { return TK.level.m_def.enemyPlayers[0].getRace()._hx_index; };
+TK.test.gameApp = function () { return GameApp.instance(); };
+
+// ---- patch 2: command capture / injection ----
+window.__TK_GAME = { ArmyStat: battle_ArmyStat, SpellData: battle_spell_SpellData };
+
+// nodeId strings live only inside LevelParser while parsing; capture them as nodes are added.
+TK._parserNodes = new Map();
+(function () {
+  var origAddNode = level_LevelParser.prototype.addNode;
+  level_LevelParser.prototype.addNode = function (marker) {
+    var r = origAddNode.call(this, marker);
+    try {
+      var name = marker.get_name();
+      var p = name.indexOf('_');
+      var nodeId = name.substring(p + 1, name.length);
+      var node = this.m_nodes.h[nodeId] || (this.m_nodes.getReserved && this.m_nodes.getReserved(nodeId));
+      if (node) TK._parserNodes.set(nodeId, node);
+    } catch (e) { }
+    return r;
+  };
+})();
+
+TK.keyNodeById = null;
+TK.nodeIdByKeyNode = null;
+
+TK._buildNodeMaps = function () {
+  TK.keyNodeById = new Map();
+  TK.nodeIdByKeyNode = new Map();
+  var descToId = new Map();
+  TK._parserNodes.forEach(function (node, id) { descToId.set(node.description, id); });
+  var it = TK.level.getKeyNodes().getStorageIterator();
+  while (it.hasNext()) {
+    var kn = it.next();
+    var id = descToId.get(kn.nodeDescription);
+    if (id != null) { TK.keyNodeById.set(id, kn); TK.nodeIdByKeyNode.set(kn, id); }
+  }
+};
+
+TK.descKey = function (desc) {
+  if (desc == null) return null;
+  try { return desc.m_key + '#' + desc.m_index; } catch (e) { return String(desc); }
+};
+
+TK._armyName = function (stat) {
+  var A = window.__TK_GAME.ArmyStat;
+  for (var k in A) if (A[k] === stat) return k;
+  return null;
+};
+
+TK._origLevelFns = {};
+TK._wireCapture = function () {
+  TK._buildNodeMaps();
+  if (TK._captureWired) return;             // wrappers read TK dynamically; wire once per page
+  TK._captureWired = true;
+
+  function wrap(proto, name, encode) {
+    var orig = proto[name];
+    TK._origLevelFns[name] = orig;
+    proto[name] = function () {
+      var args = Array.prototype.slice.call(arguments);
+      var cmd = (!TK.applyingRemote && TK.active && TK.level) ? encode(args) : null;
+      var r = orig.apply(this, args);
+      if (cmd && TK.hooks.onCommand) TK.hooks.onCommand(cmd);
+      return r;
+    };
+  }
+  var knId = function (knOrNode) {
+    return (TK.nodeIdByKeyNode && knOrNode) ? TK.nodeIdByKeyNode.get(knOrNode) : null;
+  };
+
+  wrap(level_Level.prototype, 'castSpell', function (a) {
+    var sd = a[0], c = a[1];
+    return (sd && c === TK.level.player()) ? { k: 'spell', id: sd.id, x: sd.position.x, y: sd.position.y } : null;
+  });
+  wrap(level_Level.prototype, 'castUltimateSpell', function (a) {
+    return a[0] === TK.level.player() ? { k: 'ult' } : null;
+  });
+  wrap(level_LevelVisual.prototype, 'buyUnit', function (a) {
+    var id = knId(a[1]);
+    return (id != null && a[0]) ? { k: 'buy', unit: TK._armyName(a[0]), node: id } : null;
+  });
+  wrap(level_LevelVisual.prototype, 'buildSupplyBuilding', function (a) {
+    var id = knId(a[0]);
+    return id != null ? { k: 'build', node: id, type: a[1] } : null;
+  });
+  wrap(level_LevelLogic.prototype, 'sendToAttackFrom', function (a) {
+    var id = knId(a[0]);
+    var own = false;
+    try {
+      var od = a[1] && a[1].getOwner();
+      var pd = TK.level.player().description;
+      own = od === pd || TK.descKey(od) === TK.descKey(pd);
+    } catch (e) { }
+    return (id != null && own) ? { k: 'atk', node: id } : null;
+  });
+};
+
+TK.applyCommand = function (cmd) {
+  if (!TK.level || !TK.active) return;
+  TK.applyingRemote = true;
+  try { window.TKCmd.apply(TK.level, cmd, 'remote'); }
+  finally { TK.applyingRemote = false; }
+};
+
+} catch (e) { console.warn('[TakeoverNet] bridge disabled:', e); } })();
+
+
+
+
+
 })(typeof exports != "undefined" ? exports : typeof window != "undefined" ? window : typeof self != "undefined" ? self : this, typeof window != "undefined" ? window : typeof global != "undefined" ? global : typeof self != "undefined" ? self : this);
 
 });
