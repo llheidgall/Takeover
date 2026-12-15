@@ -26,8 +26,10 @@ TK.activate = function (cfg) {
   TK.matchConfig = cfg; TK.active = true; TK.ready = false;
   setTimeout(function () {
     try {
+      if (TK.matchConfig !== cfg) return;
       var custom = cfg.levelId >= TK.CUSTOM_MAP_BASE;
-      if (custom && cfg.mapDef) { cfg.mapDef.id = cfg.levelId; TK.test.registerCustomMap(cfg.mapDef); }
+      // The room's map supersedes a cached local definition with the same id.
+      if (custom && cfg.mapDef) TK.test.registerCustomMap(cfg.mapDef, cfg.levelId);
       var campId, levelNum;
       if (custom) {
         var cdef = TK.customMaps[cfg.levelId];
@@ -49,7 +51,7 @@ TK.activate = function (cfg) {
       if (cfg.companyXp != null) TK.test.alignCompanyXp(cfg.companyXp);
       // a custom battle must not move the campaign's level pointer
       var savedCur = null;
-      try { savedCur = prof.selectedCompany().get_curLevel(); } catch (e) { }
+      try { savedCur = prof.selectedCompany().curLevel(); } catch (e) { }
       GameApp.instance().CreateBattleScr(levelNum);
       if (custom && savedCur != null) { try { prof.selectedCompany().set_curLevel(savedCur); } catch (e) { } }
     } catch (e) { console.error('[TakeoverNet] deep start failed', e); TK.active = false; }
@@ -109,6 +111,7 @@ BattleScrProto.initBattleBlock = function () {
   // page hosting seat 'p1' (host) / 'p2' (guest) takes that combatant, cpu
   // seats stay AI-driven (see the updateCpuCombotantLogic patch below)
   var seats = TK.normalizeSeats(TK.matchConfig && TK.matchConfig.seats, roster.length);
+  if (TK.matchConfig && TK.matchConfig.preview && customDef) seats = roster.map(function (_,i) { return i ? 'cpu' : 'p1'; });
   // this page's human seat: p<clientIndex+1> (join order, server-normalized);
   // team 1 without clientIndex = legacy 2-player guest
   var ci = (TK.matchConfig && TK.matchConfig.clientIndex != null)
@@ -133,13 +136,26 @@ BattleScrProto.initBattleBlock = function () {
   TK.level.lockAI = seats.indexOf('cpu') < 0;   // lock unless a seat is CPU-driven
   TK.cpuSeatIdx = seats.reduce(function (acc, s2, i) { if (s2 === 'cpu') acc.push(i); return acc; }, []);
   // the tutorial normally unlocks the player's spells; net battles skip the
-  // tutorial, so unlock explicitly. The mirrored enemy combotant usually has
-  // NO spells configured — lend the canonical set from the other combatant
-  // (derived from the same shared company data on both pages).
+  // tutorial, so unlock explicitly. A fresh profile only has some spell slots
+  // unlocked (spells unlock via edicts), and a net match must NOT borrow the
+  // other side's spells — that lets faction A cast faction B's spells/icons.
+  // Rebuild the player's THREE spells from its OWN race instead.
   try {
     var spells = TK.level.player().getSpells();
-    var usable = spells ? spells.filter(function (s) { return s != null; }).length : 0;
-    if (!usable) {
+    var own = TK.level.player();
+    var ownList = battle_CombotantData.getSpellInfoList(own.getRace());
+    if (ownList != null) {
+      var ownSpells = [];
+      for (var si = 0; si < 3; si++) {
+        ownSpells.push(ownList[si] != null ? new battle_spell_SpellData(ownList[si], own.bonuses) : null);
+      }
+      if (ownSpells.filter(function (s) { return s != null; }).length) {
+        spells = ownSpells;
+        TK.level.player().__setSpells(spells);
+      }
+    }
+    if (!spells || !spells.filter(function (s) { return s != null; }).length) {
+      // 极少数没有法术的阵营（无主/土匪）：才退回另一边，保证至少能打
       var other = TK.level.m_def.enemyPlayers[0];
       var otherSpells = other && other.getSpells ? other.getSpells() : null;
       if (otherSpells && otherSpells.filter(function (s) { return s != null; }).length) {
@@ -321,37 +337,80 @@ TK.__COLOR_OF_RACE = { 1: 'purple', 2: 'green', 3: 'red', 4: 'blue' };
 TK.__NODE_TYPE = { empty: 'EmptyNodeClass', chest: 'NodeChestClass', build: 'NodeBuildHereClass', ogre: 'NodeDefenderOgreClass',
   camp: 'NodeCamp', castle: 'NodeCastle', tower: 'NodeMageTower', town: 'NodeTown' };
 
-TK.test.registerCustomMap = function (def) {
+TK.campaignRace = function (camp) {
+  return [TK.__RACE.WESTARIA, TK.__RACE.KHAGANATE, TK.__RACE.CULT, TK.__RACE.EMPIRE][camp | 0] || TK.__RACE.WESTARIA;
+};
+TK.mapRoster = function (def) {
+  var roster = [TK.campaignRace(def.camp)];
+  [1, 2, 3, 4].forEach(function (race) {
+    if (race !== roster[0] && (def.nodes || []).some(function (n) {
+      return /^(camp|castle|tower|town)$/.test(n.type) && TK.__RACE_OF_COLOR[n.color] === race;
+    })) roster.push(race);
+  });
+  if (roster.length < 2 && def.enemyRace && def.enemyRace !== roster[0]) roster.push(def.enemyRace);
+  return roster;
+};
+// Read the same terrain geometry as the battle, without starting a preview.
+TK.test.mapBlueprint = function (level) {
+  if (!Number.isInteger(level) || level < 1 || level > 30) return null;
+  var raw = Hlp.FindInBattleData('Level' + level + 'Class');
+  var markers = Hlp.FindInBattleData('Level' + level + 'GraphMarkersClass');
+  if (!raw || !markers) return null;
+  var tiles = [], bases = [];
+  raw.childs.forEach(function (layer) {
+    if (!/^mcArea\d+$/.test(layer.name)) return;
+    layer.childs.forEach(function (tile) {
+      if (tile.class_name !== 'Tile') return;
+      tiles.push([layer.matrix_tx + tile.matrix_tx, layer.matrix_ty + tile.matrix_ty,
+        Math.abs(tile.matrix_a), Math.abs(tile.matrix_d), +layer.name.slice(6)]);
+    });
+  });
+  markers.childs.forEach(function (marker) {
+    if (!/^Node(Castle|Town|Camp|MageTower)/.test(marker.class_name)) return;
+    bases.push({ x:Math.round(marker.matrix_tx), y:Math.round(marker.matrix_ty), loc:parseInt(marker.name.slice(1),10) });
+  });
+  return { tiles:tiles, bases:bases };
+};
+
+
+TK.test.registerCustomMap = function (def, roomId) {
   if (!def || typeof def !== 'object') throw new Error('bad mapDef');
   def = JSON.parse(JSON.stringify(def));
-  if (def.id == null) def.id = TK.CUSTOM_MAP_BASE;
-  while (TK.customMaps[def.id] != null && TK.customMaps[def.id] !== def) def.id++;
+  if (roomId != null) def.id = roomId;
+  else {
+    if (def.id == null) def.id = TK.CUSTOM_MAP_BASE;
+    while (TK.customMaps[def.id] != null) def.id++;
+  }
   def.baseLevel = Math.max(1, Math.min(30, (def.baseLevel | 0) || 19));
   def.camp = def.camp != null ? (def.camp | 0) : Math.floor((def.baseLevel - 1) / 10);
   def.enemyRace = def.enemyRace != null ? (def.enemyRace | 0) : TK.__RACE.KHAGANATE;
-  var playerRace = [0, TK.__RACE.WESTARIA, TK.__RACE.KHAGANATE, TK.__RACE.CULT][def.camp + 1] || TK.__RACE.WESTARIA;
   var enemyColor = TK.__COLOR_OF_RACE[def.enemyRace] || 'red';
   def.nodes = (def.nodes || []).map(function (n, i) {
     // every marker color maps to a roster faction — the roster below grows to
     // cover whichever colors the map uses (multi-faction melee)
     var color = TK.__RACE_OF_COLOR[n.color] != null ? n.color : enemyColor;
     var id = +n.id > 0 ? +n.id : (i + 1) * 10;
-    return { id: ('00' + id).slice(-3), x: +n.x || 0, y: +n.y || 0,
-      type: TK.__NODE_TYPE[n.type] != null ? n.type : 'empty', color: color, loc: (n.loc | 0) || 1 };
+    if (!Number.isInteger(id) || id > 999) throw new Error('地图节点编号无效');
+    return { id: String(id).padStart(3,'0'), x: +n.x || 0, y: +n.y || 0,
+      type: TK.__NODE_TYPE[n.type] != null ? n.type : 'empty', color: color, loc: n.loc == null ? 1 : (n.loc | 0) };
   });
   // roster: race per faction — the campaign side first, then every further
   // node color in fixed order (deterministic across pages)
-  def.roster = [playerRace];
-  [TK.__RACE.EMPIRE, TK.__RACE.WESTARIA, TK.__RACE.KHAGANATE, TK.__RACE.CULT].forEach(function (r) {
-    if (r !== playerRace && def.roster.indexOf(r) < 0) {
-      var col = TK.__COLOR_OF_RACE[r];
-      if (def.nodes.some(function (n) { return n.color === col; })) def.roster.push(r);
-    }
+  def.roster = TK.mapRoster(def);
+  // Both the numeric editor ids and older string endpoints reference
+  // the parser's three-digit marker ids. Never truncate an id into a collision.
+  var ids = new Set(def.nodes.map(function (n) { return n.id; }));
+  if (ids.size !== def.nodes.length) throw new Error('地图节点编号重复');
+  var seen = new Set(), edges = [];
+  (def.edges || []).forEach(function (e) {
+    if (!Array.isArray(e) || e.length !== 2) return;
+    var a = String(+e[0]).padStart(3, '0'), b = String(+e[1]).padStart(3, '0');
+    var key = a < b ? a + '-' + b : b + '-' + a;
+    if (a === b || !ids.has(a) || !ids.has(b) || seen.has(key)) return;
+    seen.add(key);
+    edges.push([a,b]);
   });
-  if (def.roster.length < 2) def.roster.push(def.enemyRace);
-  var ids = {};
-  def.nodes.forEach(function (n) { ids[n.id] = true; });
-  def.edges = (def.edges || []).filter(function (e) { return e && ids[e[0]] && ids[e[1]] && e[0] !== e[1]; });
+  def.edges = edges;
   TK.customMaps[def.id] = def;
   return def.id;
 };
@@ -368,17 +427,44 @@ TK.customMarkerContainer = function (def) {
       set_x: function (v) { x = v; }, set_y: function (v) { y = v; },
       localToGlobal: function () { return { x: x, y: y }; } };
   };
+  // The editor writes loc:1 for every marker. Each capturable stronghold
+  // needs its own logical territory, even when the terrain has fewer layers.
+  var bases = def.nodes.filter(function (n) { return /^(camp|castle|tower|town)$/.test(n.type); });
+  function territory(x, y, loc, color) {
+    var best = 0, score = Infinity;
+    bases.forEach(function (base, i) {
+      // Preserve explicit links. Break ambiguous ties by color, distance,
+      // then map order so every client picks the same owner.
+      var rank = (base.loc === loc ? 0 : 2) + (color && base.color !== color ? 1 : 0);
+      var d = rank * 1e9 + (base.x - x) ** 2 + (base.y - y) ** 2;
+      if (d < score) { score = d; best = i; }
+    });
+    return best;
+  }
+  var terrain = [], original = origFromLevelsC('Level' + def.baseLevel + 'GraphMarkersClass');
+  for (var j = 0; j < original.get_numChildren(); j++) {
+    var marker = original.getChildAt(j);
+    if (!level_FKeyNodeContentView.checkIsKeyNodeMarker(marker)) continue;
+    var p = level_LevelVisual.getPosition(marker);
+    var id = parseInt(marker.get_name().slice(1), 10);
+    terrain[id] = territory(p.x, p.y / 2, id);
+  }
   def.nodes.forEach(function (n) {
     var cls = TK.__NODE_TYPE[n.type] || TK.__NODE_TYPE.empty;
     if (/^(NodeCamp|NodeCastle|NodeMageTower|NodeTown)$/.test(cls)) {
       cls += (TK.__COLOR_SUFFIX[TK.__RACE_OF_COLOR[n.color]] || 'Red') + 'Class';
     }
-    kids.push(mk('l' + ('0' + n.loc).slice(-2) + 'nd_' + n.id, cls, n.x, n.y));
+    var area = bases.indexOf(n);
+    if (area < 0) area = territory(n.x, n.y, n.loc, n.color);
+    var marker = mk('l' + ('0' + area).slice(-2) + 'nd_' + n.id, cls, n.x, n.y);
+    marker.territory = area;
+    kids.push(marker);
   });
   (def.edges || []).forEach(function (e) {
     kids.push(mk('ed_' + e[0] + '_' + e[1], 'Edge', 0, 0));
   });
   return {
+    terrainSources: terrain,
     get_numChildren: function () { return kids.length; },
     getChildAt: function (i) { return kids[i]; },
   };
@@ -449,7 +535,7 @@ TK.test.ctx = function () { return GameApp.gm_ctx_; };
 // needing a running battle (createEnemyPlayers burns the shared combatant
 // counter, so restore it like getLevelSides does)
 // 阵营纹章帧映射（CrestSet 动画帧）：race _hx_index -> 帧号
-// 实测帧序: 1=空 2=部落红兽首 3=教会蓝龙 4=公国绿盾；帝国=4+黑钟覆盖(902)
+// Native crest order: duchy, horde, cult, empire.
 TK.test.crestFrame = function (raceIdx) {
   return data_CompanyInfo.getCrestFrameNum({ _hx_index: raceIdx });
 };
@@ -481,8 +567,8 @@ TK.test.getLevelSeats = function (levelId) {
     if (levelId >= TK.CUSTOM_MAP_BASE) {
       var d = TK.test.getCustomMapDef(levelId);
       if (d) {
-        var roster = d.roster && d.roster.length ? d.roster : [d.camp, d.enemyRace];
-        roster.forEach(function (r, i) { out.push({ idx: i, name: TK.__RACE_NAME[r] || ('阵营' + i) }); });
+        var roster = TK.mapRoster(d);
+        roster.forEach(function (r, i) { out.push({ idx: i, race: r, name: TK.__RACE_NAME[r] || ('阵营' + i) }); });
       }
       return out;
     }
@@ -493,7 +579,7 @@ TK.test.getLevelSeats = function (levelId) {
     var races = [data_CompanyInfo.create(cid).getRace()];
     li.createEnemyPlayers().forEach(function (c) { races.push(c.getRace()); });
     if (counters) { if (saved === undefined) delete counters.h['cmbtnt']; else counters.h['cmbtnt'] = saved; }
-    races.forEach(function (r, i) { out.push({ idx: i, name: TK.__RACE_NAME[r._hx_index] || ('阵营' + i) }); });
+    races.forEach(function (r, i) { out.push({ idx: i, race: r._hx_index, name: TK.__RACE_NAME[r._hx_index] || ('阵营' + i) }); });
   } catch (e) { }
   return out;
 };
@@ -642,6 +728,7 @@ TK._wireCapture = function () {
       ? { k: 'spell', id: sd.id, x: sd.position.x, y: sd.position.y } : null;
     if (cmd && TK.lockstep.inMatch) { TK.lockstep.pendingLocal.push(cmd); return; }
     var r = orig.apply(self, a);
+    if (r === false) { return r; }            // 施放未成立（费用不足/非法目标），不上报指令
     if (cmd && TK.hooks.onCommand) TK.hooks.onCommand(cmd);
     return r;
   });
@@ -810,7 +897,9 @@ TK.stateHashParts = function () {
     res.push(race + TK.descKey(c.description) + '|' + Math.round(c.getGold()) + '/' + Math.round(c.getMana()));
   });
   res.sort();
-  return nodes.concat(sq, res);
+  var parts = nodes.concat(sq, res);
+  if (TK.lockstep.inMatch) parts.push('clock:' + TK.lockstep.rate + ':' + TK.lockstep.simStep);
+  return parts;
 };
 
 TK.stateHash = function () {
@@ -818,7 +907,7 @@ TK.stateHash = function () {
 };
 
 TK.lockstep = {
-  inMatch: false, frame: 0, acc: 0,
+  inMatch: false, frame: 0, acc: 0, rate: 1, simStep: 0,
   pendingLocal: [], sentForFrame: -1,
   batches: new Map(),
   myId: 'A', desynced: false, stallSince: null,
@@ -826,8 +915,18 @@ TK.lockstep = {
   onSendTick: null, onSendHash: null,
 };
 
+// Network speed is a shared setting. A click requests an absolute rate;
+// the HUD changes only when all clients receive the same input batch.
+var origSpeed = hud_GamePanel.prototype.OnSpeed;
+hud_GamePanel.prototype.OnSpeed = function (button) {
+  var L = TK.lockstep;
+  if (!L.inMatch) return origSpeed.call(this, button);
+  if (TK.active && TK.ready) L.pendingLocal.push({ k:'speed', rate:L.rate === 1 ? 2 : 1 });
+};
+
 TK.lockstep.start = function (seed, myId) {
   var L = TK.lockstep;
+  L.rate = 1; L.simStep = 0; L.execFrame = null;
   L.inMatch = true; L.frame = 0; L.acc = 0;
   L.pendingLocal = []; L.sentForFrame = -1; L.batches = new Map();
   L.myId = myId; L.desynced = false; L.stallSince = null;
@@ -876,7 +975,7 @@ TK.lockstep.onFrame = function (realDt) {       // returns steps executed (0 = s
   if (!L.inMatch) return null;
   L.acc += Math.min(realDt, 0.25);
   var steps = 0;
-  while (L.acc >= TK_TICK && steps < 3) {
+  while (L.inMatch && L.acc >= TK_TICK && steps < 3) {
     var next = L.frame + 1;
     if (L.sentForFrame < next) {
       L.sentForFrame = next;
@@ -901,19 +1000,34 @@ TK._execFrame = function (frame, batch) {
     // since the previous frame — that count differs between pages (mouse
     // position, audio state) and used to shift the stream into divergence
     L.rng = TK._mulberry32((L.seed ^ Math.imul(frame, 0x9E3779B9)) >>> 0);
+    var rate = L.rate;
     var ids = Object.keys(batch).sort();
     for (var i = 0; i < ids.length; i++) {
       var side = ids[i] === L.myId ? 'local' : 'remote';
       var acts = batch[ids[i]] || [];
-      for (var j = 0; j < acts.length; j++) window.TKCmd.apply(TK.level, acts[j], side);
+      for (var j = 0; j < acts.length; j++) {
+        var cmd = acts[j];
+        if (cmd && cmd.k === 'speed') {
+          if (cmd.rate === 1 || cmd.rate === 2) rate = cmd.rate;
+        } else window.TKCmd.apply(TK.level, cmd, side);
+      }
     }
   } finally { TK.applyingRemote = false; }
+  if (rate !== L.rate) {
+    L.rate = rate;
+    var button = UiCreator.Find(ui_BattleScr.scr(), 'button_speed_');
+    iriysoft_helper_Fwh.ButtonSetVisible(button, '_speed_1', rate === 1);
+    iriysoft_helper_Fwh.ButtonSetVisible(button, '_speed_2', rate === 2);
+  }
   L.execFrame = frame;
-  // frame stream for everything between here and the sim segment (hud,
-  // controllers, effects); the sim segment reseeds again at
-  // level_LevelData.update so its stream is render-independent
-  L.rng = TK._mulberry32((L.seed ^ Math.imul(frame, 0x85EBCA6B)) >>> 0);
-  TK._origProcessScreen.call(TK.battleScr, TK_TICK);
+  // Replay inputs once per network frame, then run one or two 50 ms steps.
+  // Distinct step seeds keep combat independent of local rendering and audio.
+  for (var sub = 0; sub < L.rate; sub++) {
+    if (sub && (!TK.active || !L.inMatch)) break;
+    L.simStep++;
+    L.rng = TK._mulberry32((L.seed ^ Math.imul(L.simStep, 0x85EBCA6B)) >>> 0);
+    TK._origProcessScreen.call(TK.battleScr, TK_TICK);
+  }
   L.frame = frame;
   if (frame % TK_HASH_EVERY === 0) {
     var h = TK.stateHash();
@@ -938,7 +1052,7 @@ level_LevelData.prototype.update = function (_timeElapsed) {
   var L = TK.lockstep;
   if (TK.active && L.inMatch) {
     if (_timeElapsed === 0) return;
-    L.rng = TK._mulberry32((L.seed ^ Math.imul((L.execFrame || 0) + 1, 0x85EBCA6B)) >>> 0);
+    L.rng = TK._mulberry32((L.seed ^ Math.imul(L.simStep + 1, 0x85EBCA6B)) >>> 0);
   }
   return origLevelDataUpdate.call(this, _timeElapsed);
 };
@@ -966,9 +1080,11 @@ TK._driveLockstep = function () {
   var now = Date.now();
   var dt = TK._lastDriveAt ? Math.min((now - TK._lastDriveAt) / 1000, 0.25) : 0;
   TK._lastDriveAt = now;
-  TK.lockstep.onFrame(dt);
+  var advanced = TK.lockstep.onFrame(dt);
   var L = TK.lockstep;
-  var stalled = !L.batches.has(L.frame + 1);
+  // The next batch is normally absent right after a successful step.
+  // Time only a request that has actually been sent and is still unanswered.
+  var stalled = !advanced && L.sentForFrame === L.frame + 1 && !L.batches.has(L.frame + 1);
   if (stalled) { if (!L.stallSince) L.stallSince = now; } else { L.stallSince = null; }
   TK._stallNotice(stalled && now - (L.stallSince || now) > 500);
 };
@@ -1123,7 +1239,7 @@ TK.test.getLevelList = function () {
     // dropdown must show the host's selection
     var seen = {};
     var addCm = function (d) {
-      if (d && d.name && d.id != null && !seen[d.id]) { seen[d.id] = 1; out.push({ id: d.id, name: '自定义·' + d.name }); }
+      if (d && d.name && d.id != null && !seen[d.id]) { seen[d.id] = 1; out.push({ id: d.id, name: '自定义·' + d.name, draftOnly: !!d.draftOnly }); }
     };
     var cm = JSON.parse(localStorage.getItem('tk-custom-maps') || '{}');
     Object.keys(cm).sort(function (a, b) { return (+a) - (+b); }).forEach(function (k) { addCm(cm[k]); });
@@ -1146,9 +1262,9 @@ TK.test.getLevelSides = function (levelId) {
         d = cm[levelId];
       }
       if (d) {
-        var pr = [0, TK.__RACE.WESTARIA, TK.__RACE.KHAGANATE, TK.__RACE.CULT][((d.camp | 0) + 1)] || TK.__RACE.WESTARIA;
-        out[0].name = TK.__RACE_NAME[pr] || out[0].name;
-        out[1].name = TK.__RACE_NAME[d.enemyRace] || out[1].name;
+        var roster = TK.mapRoster(d);
+        out[0].name = TK.__RACE_NAME[roster[0]] || out[0].name;
+        out[1].name = TK.__RACE_NAME[roster[1]] || out[1].name;
       }
       return out;
     }

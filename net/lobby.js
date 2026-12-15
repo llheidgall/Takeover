@@ -3,9 +3,9 @@
 // 对局同步逻辑在 takeover.js 注入的 window.TakeoverNet.lockstep 中。
 (function () {
   const LEVELS = [
-    { id: 0, name: '帝国再临' },
-    { id: 1, name: '复仇' },
-    { id: 2, name: '进军大陆' },
+    { id: 0, name: '兵临城下' },
+    { id: 1, name: '浩劫降临' },
+    { id: 2, name: '雷霆一击' },
   ];
   const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   const genCode = () => Array.from({ length: 4 }, () => CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]).join('');
@@ -46,13 +46,27 @@
     try { send({ type: 'LOG', clientId, text: String(text).slice(0, 500) }); } catch (e) { /* ws down */ }
   }
 
+  function receiveLevel(msg) {
+    if (!ui.levelSel || !Number.isInteger(msg.levelId)) return;
+    if (msg.levelId >= 100 && msg.mapDef) {
+      try { window.TakeoverNet.test.registerCustomMap(msg.mapDef,msg.levelId); }
+      catch (e) { status('房间地图无效：' + e.message,'error'); return; }
+      const label = (msg.levelId + 1) + '. 自定义·' + (msg.mapDef.name || '地图');
+      const option = [...ui.levelSel.options].find(o => +o.value === msg.levelId);
+      if (option) option.textContent = label;
+      else ui.levelSel.add(new Option(label,msg.levelId));
+    }
+    ui.levelSel.value = String(msg.levelId);
+  }
+
   function handleServerMessage(msg) {
     switch (msg.type) {
       case 'PLAYER_JOINED':
         log('PLAYER_JOINED count=' + msg.playerCount);
         status('');
         break;
-      case 'LOBBY':
+      case 'LOBBY': {
+        const first = !inLobby, chosen = +ui.levelSel.value;
         inLobby = true;
         log('LOBBY code=' + msg.code + ' state=' + msg.state + ' players=[' +
           msg.players.map(p => (p.name || p.clientId) + (p.ready ? '*ready' : '')).join(', ') + ']');
@@ -60,23 +74,16 @@
         if (msg.levels && ui.levelSel) renderLevels(msg.levels);
         if (msg.hostSide != null) hostSide = msg.hostSide;
         if (msg.seats) seats = msg.seats;
+        const publish = first && msg.players[0]?.clientId === clientId && chosen > 0;
+        if (!publish) receiveLevel(msg);
         renderPlayers(msg.players, msg.state);
+        if (publish) sendLevelSelection();
+      }
         break;
       case 'LEVEL_SET':
         log('LEVEL_SET levelId=' + msg.levelId + ' hostSide=' + (msg.hostSide || 0) +
           (msg.scenario != null ? ' +custom-start' : '') + (msg.mapDef != null ? ' +map' : ''));
-        // custom map: register the relayed def so the roster/seats and the
-        // battle init see it, and make sure the dropdown has the entry
-        if (msg.levelId >= 100 && msg.mapDef && window.TakeoverNet && window.TakeoverNet.test) {
-          try { msg.mapDef.id = msg.levelId; window.TakeoverNet.test.registerCustomMap(msg.mapDef); } catch (e) { }
-          if (ui.levelSel && ![...ui.levelSel.options].some(o => +o.value === msg.levelId)) {
-            const opt = document.createElement('option');
-            opt.value = String(msg.levelId);
-            opt.textContent = (msg.levelId + 1) + '. ' + (msg.mapDef.name ? '自定义·' + msg.mapDef.name : '自定义地图');
-            ui.levelSel.appendChild(opt);
-          }
-        }
-        if (ui.levelSel) ui.levelSel.value = String(msg.levelId);
+        receiveLevel(msg);
         hostSide = msg.hostSide || 0;
         if (msg.seats) seats = msg.seats;
         renderSides();
@@ -93,6 +100,7 @@
         break;
       case 'GAME_START':
         log('GAME_START seed=' + msg.seed + ' levelId=' + msg.levelId + ' clients=[' + msg.clients + '] myId=' + clientId);
+        window.TakeoverNet.editor?.endPreview();
         startMatch(msg);
         break;
       case 'TICK_BATCH':
@@ -206,7 +214,7 @@
     try { return window.TakeoverNet && window.TakeoverNet.test ? window.TakeoverNet.test.getCompanyXp() : null; } catch (e) { return null; }
   }
   function myLevels() {
-    try { return window.TakeoverNet && window.TakeoverNet.test ? window.TakeoverNet.test.getLevelList() : null; } catch (e) { return null; }
+    try { return window.TakeoverNet && window.TakeoverNet.test ? window.TakeoverNet.test.getLevelList().filter(l => !l.draftOnly) : null; } catch (e) { return null; }
   }
   // rebuild the level dropdown from a relayed/fetched list, keeping selection
   function renderLevels(levels) {
@@ -217,12 +225,12 @@
     // selection mid-lobby
     const merged = (levels || []).slice();
     try {
-      const local = window.TakeoverNet.test.getLevelList();
+      const local = myLevels() || [];
       const seen = new Set(merged.map(l => String(l.id)));
       (local || []).forEach(l => { if (!seen.has(String(l.id))) merged.push(l); });
     } catch (e) { }
     if (!merged.length) return;
-    ui.levelSel.innerHTML = merged.map(l => `<option value="${l.id}">${l.id + 1}. ${l.name}</option>`).join('');
+    ui.levelSel.replaceChildren(...merged.filter(l => !l.draftOnly).map(l => new Option((l.id+1)+'. '+l.name,l.id)));
     if (cur && merged.some(l => String(l.id) === cur)) ui.levelSel.value = cur;
   }
 
@@ -263,6 +271,9 @@
       const row = document.createElement('div');
       row.className = 'tk-seat-row' + (isHost ? '' : ' tk-seat-locked');
       row.innerHTML = `<span class="tk-seat-name"><i class="tk-seat-pip"></i>${f.name}</span>`;
+      const pip = row.querySelector('.tk-seat-pip');
+      pip.style.background = ['', '#b289ff', '#67c967', '#ff7067', '#63baff'][f.race] || '';
+      pip.style.boxShadow = 'none';
       const sel = document.createElement('select');
       sel.className = 'tk-seat-sel';
       sel.innerHTML = opts(seats[f.idx]);
@@ -301,7 +312,7 @@
 
   // relays the host's whole selection: level + side + custom-start scenario
   function sendLevelSelection() {
-    if (!inLobby) return;                    // edits before joining stay local
+    if (!inLobby || !isHost) return;
     let scenario = null;
     try { scenario = window.TakeoverNet.editor ? window.TakeoverNet.editor.getScenario() : null; } catch (e) { }
     // a scenario is authored for one level; enabling it pins the lobby to it
@@ -563,7 +574,7 @@
             </div>
 
             <div class="tk-sec-head"><span>战场</span><em class="tk-host-note" hidden>仅房主可选择</em></div>
-            <select class="tk-level">${(myLevels() || LEVELS).map(l => `<option value="${l.id}">${l.id + 1}. ${l.name}</option>`).join('')}</select>
+            <select class="tk-level"></select>
             <button class="tk-ed-open-btn tk-ghost" type="button">自定义开局 / 地图编辑器</button>
             <button class="tk-update-btn tk-ghost" type="button">更新公告</button>
             <div class="tk-seats"></div>
@@ -626,6 +637,7 @@
       collapseBtn.setAttribute('aria-expanded', String(!collapsed));
     };
 
+    renderLevels(myLevels() || LEVELS);
     ui.copyBtn.onclick = copyRoomCode;
     ui.joinCode.oninput = () => { ui.joinCode.value = ui.joinCode.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); };
     ui.joinCode.onkeydown = (e) => { if (e.key === 'Enter') root.querySelector('.tk-join').click(); };
@@ -658,7 +670,7 @@
     // relays the host's whole selection: level + side + custom-start scenario
     // (the editor's draft, read live so editor edits re-send automatically)
     window.__tkLobbySendLevel = sendLevelSelection;
-    ui.levelSel.onchange = sendLevelSelection;
+    ui.levelSel.onchange = () => { renderSeats(); sendLevelSelection(); };
     const readyBtn = root.querySelector('.tk-ready-btn');
     readyBtn.onclick = (e) => {
       // every player needs a faction: roster must cover the player count

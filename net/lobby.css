@@ -1480,3 +1480,90 @@ body:has(> #tk-desync[style*="block"]) > #tk-stall {
     animation: none !important;
   }
 }
+
+/* Keep the lobby shortcut clear of the mana meter on narrower screens. */
+@media (max-aspect-ratio: 7/4) {
+  body.tk-battle-screen #tk-lobby .tk-open-btn[aria-expanded="false"] {
+    position: fixed;
+    right: 14px;
+    bottom: 12vh;
+  }
+}
+
+
+/* Custom map workspace: keep both the canvas and save controls visible. */
+#tk-editor.tk-edit-map .tk-ed-box {
+  position:relative; display:grid; grid-template-rows:auto minmax(0,1fr);
+  width:min(1160px,96vw); height:min(95vh,850px); max-height:95vh;
+  box-sizing:border-box; overflow:hidden; padding:14px; background:#17151f;
+}
+#tk-editor.tk-edit-map .tk-ed-tabs { margin:0 90px 10px 0; max-width:400px; }
+#tk-editor.tk-edit-map .tk-sc-close { position:absolute; right:14px; top:16px; width:76px; margin:0; }
+#tk-editor .tk-pane-map {
+  display:grid; grid-template-columns:minmax(0,1fr) 268px; grid-template-rows:minmax(0,1fr) auto;
+  gap:10px 14px; min-height:0;
+}
+#tk-editor .tk-mp-main { display:grid; grid-template-rows:auto minmax(0,1fr) auto; gap:7px; min-height:0; }
+#tk-editor .tk-mp-board {
+  container-type:size; display:grid; place-items:center; background:#0d0e14;
+  border-radius:10px; overflow:hidden; min-height:0;
+}
+#tk-editor .tk-mp-canvas { width:min(100cqw,133.333cqh); margin:0; border:none; border-radius:4px; touch-action:none; }
+#tk-editor .tk-mp-tools, #tk-editor .tk-mp-foot, #tk-editor .tk-mp-side label,
+#tk-editor .tk-mp-pair, #tk-editor .tk-mp-library, #tk-editor .tk-mp-head, #tk-editor .tk-mp-palette {
+  display:flex; align-items:center; gap:6px;
+}
+#tk-editor .tk-mp-tools { padding:5px; flex-wrap:wrap; }
+#tk-editor .tk-mp-tools label { margin-left:auto; padding-right:5px; display:flex; align-items:center; }
+#tk-editor .tk-mp-tools i { height:20px; border-left:1px solid #514956; margin:0 3px; }
+#tk-editor .tk-pane-map button { padding:0 10px; min-height:30px; letter-spacing:0; white-space:nowrap; }
+#tk-editor .tk-pane-map button:disabled { opacity:.45; cursor:default; }
+#tk-editor .tk-pane-map button:focus-visible { outline:2px solid #ffcf65; }
+#tk-editor .tk-mp-tools button[aria-pressed=true], #tk-editor button.tk-mp-save {
+  background:#f4ce79; color:#251b0d; border-color:#ffe7a9; font-weight:bold;
+}
+#tk-editor .tk-mp-hint { text-align:center; color:#c8bfce; font-size:12px; }
+#tk-editor .tk-mp-side {
+  overflow:auto; display:flex; flex-direction:column; gap:8px; padding:0 3px 4px;
+  scrollbar-width:thin; scrollbar-color:#5c5263 transparent;
+}
+#tk-editor .tk-mp-side > * { flex-shrink:0; }
+#tk-editor .tk-mp-side select, #tk-editor input.tk-mp-name, #tk-editor .tk-mp-pair button {
+  flex:1; min-width:0; width:100%; min-height:30px; height:30px; padding:3px 7px;
+}
+#tk-editor .tk-mp-side label { display:grid; grid-template-columns:64px minmax(0,1fr); color:#cfc9d6; font-size:13px; }
+#tk-editor .tk-mp-head { justify-content:space-between; color:#f4ce79; font-weight:bold; min-height:24px; }
+#tk-editor .tk-mp-head:not(:first-child) { margin-top:4px; padding-top:8px; border-top:1px solid #393541; }
+#tk-editor .tk-mp-head button { min-height:23px; font-size:11px; }
+#tk-editor .tk-mp-palette button { flex:1; padding:0 3px; font-size:12px; }
+#tk-editor .tk-mp-palette button:before { content:""; display:inline-block; width:9px; height:9px; border-radius:50%; background:var(--swatch); margin-right:4px; }
+#tk-editor .tk-mp-palette button[aria-pressed=true] { border-color:var(--swatch); background:color-mix(in srgb,var(--swatch) 27%,transparent); }
+#tk-editor .tk-mp-foot { grid-column:1/-1; border-top:1px solid #393541; padding-top:10px; gap:8px; }
+#tk-editor .tk-mp-foot > div { margin-right:auto; min-width:0; }
+#tk-editor .tk-mp-status { margin-top:3px; font-size:12px; overflow-wrap:anywhere; }
+#tk-editor .tk-mp-foot button { min-height:36px; padding:0 15px; }
+#tk-editor button.tk-mp-preview { border-color:#8876be; color:#e2d7ff; background:#443669; }
+.tk-editor-playing #tk-lobby { display:none !important; }
+.tk-mp-return { position:fixed; z-index:2147483646; left:50%; transform:translateX(-50%); top:5px; background:#201c29; color:#ffda88; border:1px solid #ffda88; border-radius:8px; padding:9px 16px; cursor:pointer; }
+@media (max-height:770px), (max-width:1100px) {
+  #tk-editor .tk-mp-side { gap:5px; }
+  #tk-editor .tk-mp-head:not(:first-child) { margin-top:0; padding-top:4px; }
+  #tk-editor .tk-mp-tools button { padding:0 7px; }
+}
+@media (max-width:810px), (max-height:540px) {
+  #tk-editor.tk-edit-map .tk-ed-box { display:block; overflow:auto; }
+  #tk-editor .tk-pane-map { display:flex; flex-direction:column; }
+  #tk-editor .tk-mp-board { aspect-ratio:4/3; }
+  #tk-editor .tk-mp-foot { flex-wrap:wrap; position:sticky; bottom:0; background:#17151f; padding-bottom:6px; }
+}
+
+#tk-editor input.tk-mp-name { flex:0 0 30px; }
+#tk-editor .tk-mp-types { display:grid; grid-template-columns:repeat(4,1fr); gap:4px; }
+#tk-editor .tk-mp-types button { padding:2px; font-size:12px; min-height:27px; }
+#tk-editor .tk-mp-types button[aria-pressed=true] { background:#453723; border-color:#d7ad57; color:#fada97; }
+#tk-editor .tk-mp-side { justify-content:space-between; }
+#tk-editor .tk-mp-side > * { flex-shrink:0; }
+@media (max-height:740px) {
+  #tk-editor .tk-mp-side { gap:4px; }
+  #tk-editor .tk-mp-side button { min-height:26px; }
+}

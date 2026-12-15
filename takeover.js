@@ -5854,75 +5854,6 @@ GameApp.prototype = $extend(AppTemplate.prototype,{
 		this.cur_level_ = level_num;
 		var def = this.MakeTOGameScreenDef();
 		var scr = new ui_BattleScr(GameApp.gm_ctx_,level_num,def);
-		// 黑旗局内 HUD 换肤：等级环等绿色 HUD tile 映射为帝国紫。
-		// UI 树在 BattleScr 构造后异步创建，延迟两道确保覆盖。
-		if(GameApp.gm_ctx_.company_id == 3) {
-			var empireSkin = null;
-			empireSkin = function() {
-				if(ui_BattleScr.scr_ != null) {
-					Hlp.ApplyEmpireChrome(ui_BattleScr.scr_);
-				}
-			};
-			haxe_Timer.delay(empireSkin,200);
-			haxe_Timer.delay(empireSkin,700);
-			haxe_Timer.delay(empireSkin,1500);
-			// 黑旗复用公国关卡（数据为西利亚视角），部分关卡（2/5/6/9/10）
-			// 整张地图没有帝国色节点——开局把公国原本的出生城堡划给玩家，
-			// 否则玩家没有任何城堡、无法招募部队。
-			// 注意：CreateBattleScr 之后有一段时间 topState 还是 AlphaTransitionScr，
-			// 单次 250ms 会扑空，必须多道重试（captureNode 有城堡后即幂等）。
-			var ensureEmpireStartCastle = null;
-			ensureEmpireStartCastle = function() {
-				var app0 = GameApp.instance();
-				var top = app0 != null && app0.screenManager != null ? app0.screenManager.get_topState() : null;
-				var battle = top != null && top.m_gameBattle != null ? top.m_gameBattle : null;
-				if(battle == null || battle.m_level == null) {
-					return;
-				}
-				var lvl = battle.m_level;
-				var player = lvl.player();
-				if(player == null) {
-					return;
-				}
-				var myRace = player.getRace()._hx_index;
-				var hasBase = false;
-				var duchyBase = null;
-				var anyCastle = null;
-				var kn = lvl.getKeyNodes().getStorageIterator();
-				while(kn.hasNext()) {
-					var k = kn.next();
-					var co = lvl.getCombotants().getObject(k.owner);
-					if(co == null) {
-						continue;
-					}
-					var r = co.getRace()._hx_index;
-					// 已经拿到任意一座己方据点（城堡/城镇）就不用兜底
-					if(r == myRace && (k.getNodeType()._hx_index == 1 || k.getNodeType()._hx_index == 2)) {
-						hasBase = true;
-						break;
-					}
-					// 公国关卡数据里玩家方是西利亚(2)：接管它的出生据点，
-					// 开局部队的烘焙位置与教程提示都落在这里
-					if(r == 2 && duchyBase == null) {
-						duchyBase = k;
-					}
-					if(k.getNodeType()._hx_index == 1 && anyCastle == null) {
-						anyCastle = k;
-					}
-				}
-				if(hasBase) {
-					return;
-				}
-				var target = duchyBase != null ? duchyBase : anyCastle;
-				if(target != null) {
-					lvl.captureNode(player.description,target);
-				}
-			};
-			haxe_Timer.delay(ensureEmpireStartCastle,250);
-			haxe_Timer.delay(ensureEmpireStartCastle,700);
-			haxe_Timer.delay(ensureEmpireStartCastle,1500);
-			haxe_Timer.delay(ensureEmpireStartCastle,2500);
-		}
 		GameApp.gm_ctx_.profile.selectedCompany().set_curLevel(level_num);
 		scr.mission_over_scr_sg().connect($bind(this,this.OnMissionOverScr));
 		scr.pause_sg().connect($bind(this,this.OnMissionPause));
@@ -5963,18 +5894,6 @@ GameApp.prototype = $extend(AppTemplate.prototype,{
 		var scr = new ui_MissionOverScr(GameApp.gm_ctx_,stats);
 		scr.map_scr_sg().connect($bind(this,this.OnMissionOverMapScr));
 		this.ChangeScreen(scr);
-		// 黑旗的结算屏按帝国皮肤渲染（玩家头像框绿→紫）
-		if(GameApp.gm_ctx_.company_id == 3) {
-			var skinFn = null;
-			skinFn = function() {
-				var app1 = GameApp.instance();
-				if(app1 != null && app1.screenManager != null && app1.screenManager.get_topState() === scr && scr.scr_ != null) {
-					Hlp.ApplyEmpireChrome(scr.scr_);
-				}
-			};
-			haxe_Timer.delay(skinFn,100);
-			haxe_Timer.delay(skinFn,500);
-		}
 	}
 	,OnMissionOverMapScr: function() {
 		if(GameApp.gm_ctx_.profile.selectedCompany().checkShowVictory()) {
@@ -6787,10 +6706,10 @@ GameBattle.prototype = $extend(iriysoft_states_State.prototype,{
 			enemy = this.m_level.seekCombotantByRace(battle_CombotantRace.TheEmpire);
 			this.m_level.removeAllKeyNodeStat(enemy);
 			enemy.__setMana(0);
-			enemy.__setGold(battle_ArmyStat.GUARDS_T1_W.cost + battle_ArmyStat.GUARDS_T1_W.cost);
+			enemy.__setGold(battle_ArmyStat.UNDYING_WARRIORS_T1_E.cost + battle_ArmyStat.UNDYING_WARRIORS_T1_E.cost);
 			hud_WindowContentManager.LOCK_UNIT_ABOVE = 0;
 			enemyForts = this.m_level.findCombotantKeyNodes(enemy.description);
-			battle_ArmyStat.GUARDS_T1_W.upkeep = 0;
+			battle_ArmyStat.UNDYING_WARRIORS_T1_E.upkeep = 0;
 			var _g = 0;
 			var _g1 = enemyForts.length;
 			while(_g < _g1) {
@@ -6798,13 +6717,13 @@ GameBattle.prototype = $extend(iriysoft_states_State.prototype,{
 				keyNode = enemyForts[i];
 				keyNode.supplyPower = 1;
 				if(keyNode.getNodeType() == level_KeyNodeType.Town) {
-					this.ref_tutor1EnemySquad = this.m_level.buyUnit(battle_ArmyStat.GUARDS_T1_W,keyNode);
+					this.ref_tutor1EnemySquad = this.m_level.buyUnit(battle_ArmyStat.UNDYING_WARRIORS_T1_E,keyNode);
 					this.ref_tutor1EnemyTown = keyNode;
 				} else {
-					this.m_level.buyUnit(battle_ArmyStat.GUARDS_T1_W,keyNode);
+					this.m_level.buyUnit(battle_ArmyStat.UNDYING_WARRIORS_T1_E,keyNode);
 				}
 			}
-			battle_ArmyStat.GUARDS_T1_W.upkeep = 1;
+			battle_ArmyStat.UNDYING_WARRIORS_T1_E.upkeep = 1;
 		} else if(this.m_def.levelUID == 2) {
 			this.m_level.signalBuildSupply().connect($bind(this,this.onBuildSupply_Tutorial2));
 			this.m_level.signalBuySquad().connect($bind(this,this.onBuySquad_Tutorial2));
@@ -6900,7 +6819,7 @@ GameBattle.prototype = $extend(iriysoft_states_State.prototype,{
 		}
 	}
 	,onBuySquad_Tutorial1: function(_squad) {
-		if(_squad.getRace() == battle_CombotantRace.TheEmpire) {
+		if(_squad.getOwner().compare(this.m_level.player().description)) {
 			this.signalTutorialEvent_.emit("evnt1_guardsPurchasingStarted");
 			this.signalTutorialEvent_.emit("evnt1_guardsPurchasingFinished");
 			this.m_level.signalBuySquad().disconnect($bind(this,this.onBuySquad_Tutorial1));
@@ -6915,8 +6834,11 @@ GameBattle.prototype = $extend(iriysoft_states_State.prototype,{
 			this.m_level.signalKillSquad().disconnect($bind(this,this.onKillSquad_Tutorial1));
 			hud_WindowContentManager.LOCK_UNIT_ABOVE = 1;
 			var enemy = this.m_level.seekCombotantByRace(battle_CombotantRace.TheEmpire);
-			enemy.addGold(battle_ArmyStat.armyStatBD.h[0].h[0].h[1]);
-			this.m_level.buyUnit(battle_ArmyStat.armyStatBD.h[0].h[0].h[1],this.ref_tutor1EnemyTown);
+			if(enemy != null && this.ref_tutor1EnemyTown != null) {
+				var reinforcements = enemy.getArmyStateByType(battle_unit_CombatUnitType.Infantry);
+				enemy.addGold(enemy.getArmyCost(reinforcements));
+				this.m_level.buyUnit(reinforcements,this.ref_tutor1EnemyTown);
+			}
 			this.m_level.lockAI = false;
 		}
 	}
@@ -8295,6 +8217,15 @@ Hlp.FromScreensA = function(name) {
 		return null;
 	}
 };
+// The DLC played the duchy's starting position on the first campaign maps.
+// Resolve the same ownership for previews, lobby seats and battle markers.
+Hlp.markerRace = function(uid,race) {
+	if(uid >= 31 && uid <= 40) {
+		if(race == battle_CombotantRace.Westaria) return battle_CombotantRace.TheEmpire;
+		if(race == battle_CombotantRace.TheEmpire) return battle_CombotantRace.Westaria;
+	}
+	return race;
+};
 Hlp.getLevelMarkerRaces = function(_markerClass) {
 		// 读取关卡 GraphMarkers 的节点颜色集合，映射为 race 枚举数组
 		// （用于按节点色自动生成敌人 roster）
@@ -8415,141 +8346,84 @@ Hlp.WrapScreensA = function(name,x,y) {
 	anim_w.set_y(y);
 	return anim_w;
 };
-Hlp.battleEmpireSkin = function() {
-	// 黑旗局内（公司 3 的战斗屏）判定：供弹窗/结算屏按帝国皮肤渲染
-	try {
-		var app2 = GameApp.instance();
-		var top = app2 != null && app2.screenManager != null ? app2.screenManager.get_topState() : null;
-		return top != null && top.__class__ != null && top.__class__.__name__ === "ui.BattleScr" && GameApp.gm_ctx_.company_id == 3;
-	} catch(e) {
-		return false;
+// SpellIconSetClass has twelve one-based frames. The DLC supplies its own four textures for the first four frames.
+Hlp.spellIconFrame = function(id) {
+	var frames = [1,2,3,4, 5,6,7,8, 9,10,11,12, 1,3,2,4];
+	if(!Number.isInteger(id) || id < 0 || id >= frames.length) {
+		throw new RangeError("Unknown spell id: " + id);
 	}
+	return frames[id];
 };
-Hlp.ApplyEmpireChrome = function(root) {
-	// 帝国(第4公司)皮肤替换：壁纸底色 235/237/238 → 904(暗紫)，
-	// 等级面板底 285/286/287 → 905(暗紫+黑钟)。这些 multi-frame 皮肤按
-	// number()+1 选帧，原版只有 3 帧，帝国越界 clamp 到教会蓝(帧3)。
-	// 注意：IsfPartsAnimationNME 在每次渲染帧变化时都会 updateColFrames ->
-	// setImagePointer(帧数据)，直接改子位图指针会被冲掉；这里对组合动画
-	// 实例级覆写 getFrameImage(引擎 Customized 动画的同款机制)，把目标
-	// tileIndex 的帧图替换为帝国专属帧，并在覆写后重放当前帧立即生效。
-	if(root == null) {
-		return;
+Hlp.ApplyEmpireChrome = function(root, campaignMap) {
+	// Only the screens atlas uses these slot numbers. DLC tiles are packed
+	// separately from the original three campaigns. Keep the source anchor.
+	var remap = {235:904,237:904,238:904,285:905,438:902,139:901,
+		61:907,101:908,302:910,303:911,308:912,309:913,310:914,329:1329,
+		331:916,339:917,389:918,392:919,419:920,421:921};
+	[2,6,7,8,9,129,130,131,132,133,134,135,136,137,138,164,165,179,194,220,
+	 243,244,245,246,247,248,249,250,251,312,346,352,353,356,359,387,423].forEach(function(id) {
+		remap[id] = 1000 + id;
+	});
+	if(campaignMap) {
+		// Only the Empire campaign uses the DLC's black castle, ground and scenery.
+		Object.assign(remap,{435:1435,386:1386,388:1388,416:1416,418:1418,420:1420,422:1422});
 	}
-	// 907-921 是从 DLC(DarkEmpire) 图集取来的「黑暗帝国」暗化件：
-	// 枯树/灰岩峰/枯草(423/419/389)、暗红划痕(61)、灰绿盾(101)、
-	// 紫色色块(308/309/310/339)、黑竖条(331)、暗红条(317/392)、
-	// 绿点(302/303)、灰色人像框(175)。只在 company 3 生效。
-	var remap = { "235":"904", "237":"904", "238":"904", "285":"905", "286":"905", "287":"905", "64":"906",
-		"61":"907", "101":"908", "175":"909", "302":"910", "303":"911", "308":"912", "309":"913",
-		"310":"914", "317":"915", "331":"916", "339":"917", "389":"918", "392":"919", "419":"920", "423":"921" };
-	var walk = null;
-	walk = function(o) {
-		if(o == null) {
+	var cache = new WeakMap();
+	function skin(t) {
+		if(!t || t.textureID !== 3 || remap[t.tileIndex] == null) return t;
+		if(!cache.has(t)) {
+			var clone = Object.assign(Object.create(Object.getPrototypeOf(t)),t);
+			clone.tileIndex = remap[t.tileIndex];
+			if(+t.tileIndex === 438) {
+				// Map crest grows from 116x140 to 132x142 in the DLC.
+				clone = new iriysoft_graphic_atlas_IsfImageTT(3,902,8-t.TLx,1-t.TLy,132,142,false);
+			}
+			cache.set(t,clone);
+		}
+		return cache.get(t);
+	}
+	function walk(o) {
+		// Score rows and map regions select native faction frames independently.
+		if(!o || o.__empireChromeHooked) return;
+		var name = o.get_name && o.get_name();
+		if(name === "stripes_") return;
+		if(/^territory_\d+_$/.test(name)) {
+			if(campaignMap) {
+				for(var n=0; n<o.get_numChildren(); ++n) {
+					var child = o.getChildAt(n);
+					if(child.get_totalFrames && child.get_totalFrames() === 4) walk(child);
+				}
+			}
 			return;
 		}
-		var isParts = o.getFrameImage != null && o.animTargets != null && o.updateColFrames != null && o.ref_atlas != null && o.__class__ != null && o.__class__.__name__ === "iriysoft.graphic.IsfPartsAnimationNME";
-		if(isParts && !o.__empireChromeHooked) {
-			var orig = o.getFrameImage;
-			// 渲染器 AddTile 按 tileIndex 直查图集矩形，克隆原图对象改 tileIndex 即可
-			// （903/902 地图徽章同款机制）；按映射目标缓存克隆。
-			var clones = { };
-			o.getFrameImage = function(frameIndex,counter) {
-				var tile = orig.call(this,frameIndex,counter);
-				if(tile != null && tile.tileIndex != null) {
-					var mappedIdx = remap[String(tile.tileIndex)];
-					if(mappedIdx != null) {
-						if(!clones.hasOwnProperty(mappedIdx)) {
-							var c = Object.create(Object.getPrototypeOf(tile));
-							var keys = Object.keys(tile);
-							var _g = 0;
-							while(_g < keys.length) {
-								var k = keys[_g++];
-								c[k] = tile[k];
-							}
-							c.tileIndex = mappedIdx;
-							clones[mappedIdx] = c;
-						}
-						return clones[mappedIdx];
-					}
-				}
-				return tile;
-			};
-			o.__empireChromeHooked = true;
-			try {
-				o.updateColFrames(o.m_frameColIndex);
-			} catch(e) {
-			}
-		} else if(!isParts) {
-			// 光栅动画：customProcess 里也会 setImagePointer(getImage(...)) 重刷，
-			// 同样实例级覆写 getImage；纯位图才直接替换当前指针
-			var isRaster = o.getImage != null && o.animTarget != null && o.ref_atlas != null && o.__class__ != null && o.__class__.__name__ === "iriysoft.graphic.IsfRasterAnimationNME";
-			if(isRaster && !o.__empireChromeHooked) {
-				var origGet = o.getImage;
-				var clones1 = { };
-				o.getImage = function(index) {
-					var tile = origGet.call(this,index);
-					if(tile != null && tile.tileIndex != null) {
-						var mappedIdx = remap[String(tile.tileIndex)];
-						if(mappedIdx != null) {
-							if(!clones1.hasOwnProperty(mappedIdx)) {
-								var c = Object.create(Object.getPrototypeOf(tile));
-								var keys = Object.keys(tile);
-								var _g = 0;
-								while(_g < keys.length) {
-									var k = keys[_g++];
-									c[k] = tile[k];
-								}
-								c.tileIndex = mappedIdx;
-								clones1[mappedIdx] = c;
-							}
-							return clones1[mappedIdx];
-						}
-					}
-					return tile;
-				};
+		if(o.ref_atlas && o.ref_atlas.textureID === 3) {
+			if(o.animTargets && o.getFrameImage && o.updateColFrames) {
+				var getFrame = o.getFrameImage;
+				o.getFrameImage = function(i,j) { return skin(getFrame.call(this,i,j)); };
+				o.__empireChromeHooked = true;
+				if(o.m_frameColIndex >= 0) o.updateColFrames(o.m_frameColIndex);
+			} else if(o.animTarget && o.getImage) {
+				var getImage = o.getImage;
+				o.getImage = function(i) { return skin(getImage.call(this,i)); };
 				o.__empireChromeHooked = true;
 				o.m_imageIndex = -1;
-			} else if(!isRaster) {
-				var t = null;
-				try {
-					if(o.getTileInfo != null) {
-						t = o.getTileInfo();
-					}
-				} catch(e) {
-				}
-				if(t != null) {
-					var idx = String(t.tileIndex);
-					var mapped1 = remap[idx];
-					if(mapped1 != null && o.setTileInfo != null) {
-						var c1 = Object.create(Object.getPrototypeOf(t));
-						var keys1 = Object.keys(t);
-						var _g2 = 0;
-						while(_g2 < keys1.length) {
-							var k1 = keys1[_g2++];
-							c1[k1] = t[k1];
-						}
-						c1.tileIndex = mapped1;
-						o.setTileInfo(c1);
-					}
-				}
 			}
+		} else if(o.getTileInfo && o.setImagePointer) {
+			var t = o.getTileInfo();
+			if(skin(t) !== t) o.setImagePointer(skin(t));
 		}
-		var n = o.get_numChildren != null ? o.get_numChildren() : 0;
-		var _g5 = 0;
-		while(_g5 < n) {
-			walk(o.getChildAt(_g5++));
+		if(o.get_numChildren) {
+			for(var i=0; i<o.get_numChildren(); ++i) walk(o.getChildAt(i));
 		}
-	};
+	}
 	walk(root);
-}
+};
 Hlp.UpdatePlayerPanel = function(panel) {
 	var profile = GameApp.gm_ctx_.profile;
 	var company = profile.selectedCompany();
-	iriysoft_helper_Fwh.ChildGotoAndStop(panel,["mcPanel"],company.info().number() + 1);
-	if(company.info().number() == 3) {
-		Hlp.ApplyEmpireChrome(iriysoft_helper_Fwh.GetChildC(panel,["mcPanel"]));
-	}
+	var companyIndex = company.info().number();
+	iriysoft_helper_Fwh.ChildGotoAndStop(panel,["mcPanel"],companyIndex == 3 ? 1 : companyIndex + 1);
+	if(companyIndex == 3) Hlp.ApplyEmpireChrome(iriysoft_helper_Fwh.GetChildC(panel,["mcPanel"]));
 	iriysoft_helper_Fwh.GetChildT(panel,["txtRankNum"]).set_text(Std.string(company.getRank()));
 	iriysoft_helper_Fwh.GetChildT(panel,["txtEdictsNum"]).set_text(Std.string(company.getFreeSkillPoints()));
 	var curVal = company.getCurXP();
@@ -8821,13 +8695,13 @@ Hlp.playSpellSound = function(_spellInfo) {
 		Hlp.playSoundID(150);
 	}
 	if(_spellInfo.id == battle_spell_SpellInfo.LORDS_JUDGEMENT.id) {
-		soundID = 149;
+		soundID = 143;
 	} else if(_spellInfo.id == battle_spell_SpellInfo.ICE_BLAST.id) {
 		soundID = 147;
 	} else if(_spellInfo.id == battle_spell_SpellInfo.FROST_ENCHANTMENT.id) {
 		soundID = 148;
 	} else if(_spellInfo.id == battle_spell_SpellInfo.TERROR.id) {
-		soundID = 143;
+		soundID = 149;
 	} else if(_spellInfo.id == battle_spell_SpellInfo.DISENTOMB.id) {
 		soundID = 145;
 	} else if(_spellInfo.id == battle_spell_SpellInfo.RAISE_THE_DEAD.id) {
@@ -8849,7 +8723,7 @@ Hlp.playMoraleSound = function(_unitArmyStat,_moraleStatus) {
 	return -1;
 };
 Hlp.playSupplyBuildSound = function(_type,_race) {
-	if(_type == level_SupplyBuildingType.Village && _race == battle_CombotantRace.Westaria) {
+	if(_type == level_SupplyBuildingType.Village && _race == battle_CombotantRace.TheEmpire) {
 		return Hlp.playSoundID(163);
 	}
 	switch(_type._hx_index) {
@@ -14333,10 +14207,8 @@ WindowController.prototype = $extend(iriysoft_core_templates_BaseObject.prototyp
 		this.signalShowWindow_.emit(this.m_curWindow);
 		this.m_enable = true;
 		var winView = this.m_curWindow.curWindow.getWindowView();
-		// 黑旗局内的弹窗（我方/敌方城堡窗）按帝国皮肤渲染（绿藤框→紫）
-		if(Hlp.battleEmpireSkin != null && Hlp.battleEmpireSkin()) {
-			Hlp.ApplyEmpireChrome(winView);
-		}
+		var owner = this.ref_level.getCombotants().getObject(_newWindow.combotantDescription);
+		if(owner && owner.getRace() == battle_CombotantRace.TheEmpire) Hlp.ApplyEmpireChrome(winView);
 		this.m_image.addChild(winView);
 		if(((_newWindow.nodeContent) instanceof level_FKeyNodeContent)) {
 			var keyNode = _newWindow.nodeContent;
@@ -14362,10 +14234,10 @@ WindowController.prototype = $extend(iriysoft_core_templates_BaseObject.prototyp
 		switch(this.ref_level.seekNodeContentOwner(_nodeDescription).getRace()._hx_index) {
 		//// 点看城邦之后的框架， 顺序亡灵绿红冰
 		case 1:
-			frameColor = 1;
+			frameColor = 4;
 			break;
 		case 2:
-			frameColor = 4;
+			frameColor = 1;
 			break;
 		case 3:
 			frameColor = 2;
@@ -16271,26 +16143,13 @@ battle_CombotantData.getCombotantNameChinese = function(_race) {
 		return "无";
 	}
 };
-battle_CombotantData.isLegacyLookCampaign = function() {
-	// 只有绿旗(company 0)沿用初版「名字与美术错位」的映射：初版里玩家种族
-	// 是西利亚(2)却画成亡灵紫、敌人帝国(1)画成绿堡。其余战役必须用归位后的
-	// 映射（帝国=紫、西利亚=绿），否则部落/教会战役里的敌人会跟着变色。
-	try {
-		return GameApp.gm_ctx_ != null && GameApp.gm_ctx_.company_id == 0;
-	} catch(e) {
-		return false;
-	}
-};
 battle_CombotantData.getLocationVeiwIndex = function(_race) {
 	// RESOURCE_NAMES 列：0=红(部落) 1=紫(亡灵) 2=蓝(教会) 3=绿(西利亚)。
-	// 绿旗(初版)：西利亚(2)→紫、帝国(1)→绿；其余：帝国(1)→紫、西利亚(2)→绿。
-	// 两张表必须与 getCombotantRace 互为反函数（LevelParser 用它反推归属）。
-	var legacy = battle_CombotantData.isLegacyLookCampaign();
 	switch(_race._hx_index) {
 	case 1:
-		return legacy ? 3 : 1;
+		return 1;
 	case 2:
-		return legacy ? 1 : 3;
+		return 3;
 	case 3:
 		return 0;
 	case 4:
@@ -16300,16 +16159,15 @@ battle_CombotantData.getLocationVeiwIndex = function(_race) {
 	}
 };
 battle_CombotantData.getCombotantRace = function(_locationIndex) {
-	var legacy = battle_CombotantData.isLegacyLookCampaign();
 	switch(_locationIndex) {
 	case 0:
 		return battle_CombotantRace.TheKhaganate;
 	case 1:
-		return legacy ? battle_CombotantRace.Westaria : battle_CombotantRace.TheEmpire;
+		return battle_CombotantRace.TheEmpire;
 	case 2:
 		return battle_CombotantRace.TheCult;
 	case 3:
-		return legacy ? battle_CombotantRace.TheEmpire : battle_CombotantRace.Westaria;
+		return battle_CombotantRace.Westaria;
 	case 4:
 		return battle_CombotantRace.Bandits;
 	default:
@@ -16455,7 +16313,7 @@ battle_CombotantData.checkSpell = function(_spellInfo,_bonuses) {
 	case battle_spell_SpellInfo.LORDS_JUDGEMENT:
 		return _bonuses.getBonus(9);
 	case battle_spell_SpellInfo.RAISE_THE_DEAD:
-		return _bonuses.getBonus(14); /////
+		return _bonuses.getBonus(42);
 	case battle_spell_SpellInfo.SUMMON_STONEWORMS:
 		return _bonuses.getBonus(20);
 	case battle_spell_SpellInfo.TERROR:
@@ -16802,15 +16660,6 @@ battle_CombotantData.prototype = {
 		//// If this key node is owned by this combotant, it's an ally
 		if(_keyNode.owner == this.description) {
 			return true;
-		}
-		//// Allow Empire units controlled by Westaria to treat Westaria structures as allies 
-		if(_level != null && this.m_race == battle_CombotantRace.TheEmpire) {
-			var ownerCombotant = _level.getCombotants().getObject(_keyNode.owner);
-			if(ownerCombotant != null && ownerCombotant.getRace() == battle_CombotantRace.Westaria) {
-				if(_level.player().getRace() == battle_CombotantRace.Westaria) {
-					return true;
-				}
-			}
 		}
 		return false;
 	}
@@ -18280,15 +18129,6 @@ battle_squad_Squad.prototype = $extend(battle_squad_UnitSet.prototype,{
 		return this.m_curState == 2;
 	}
 	,isEnemyOutFromKeyNode: function(_race) {
-		
-		///// fix call to the grave and terror bug
-		if(this.getRace()._hx_index == 1 && _race._hx_index == 2 && !this.isAtFort() && !this.isAllUnitDead() && !this.__forceKilled) {
-			return false
-		}
-		if(this.getRace()._hx_index == 2 && _race._hx_index == 2 && !this.isAtFort() && !this.isAllUnitDead() && !this.__forceKilled) {
-			return true
-		}
-
 		if(this.getRace() == _race || this.getRace() == battle_CombotantRace.Bandits || this.isAtFort() || this.isAllUnitDead() || this.__forceKilled) {
 			return false;
 		}
@@ -19091,6 +18931,13 @@ battle_squad_SquadIcon.getIcon = function(_unitType,_race,_techLevel) {
 		return null;
 	}
 	var iconName = "IconT" + (_techLevel == null ? "null" : "" + _techLevel) + raceChar + battle_unit_CombatUnitData.getCombatUnitTypeName(_unitType) + "Class";
+	//// 「主的化身」是唯一的召唤单位，全仓库只有一套白描边兵牌符号（登记在公国名下）。
+	//// 帝国没有 IconT3_E_MagicClass → 小队图标会抛 FromBattleDataV error、整个小队建不出来。
+	//// 这里只借"符号图形"：圆底颜色由 getIconColorFrame(side) 单独画（帝国=紫），
+	//// 帝国玩家看到的是紫底 + 化身符号，不会出现公国绿底。
+	if(iconName == "IconT3_E_MagicClass") {
+		return "IconT3_W_MagicClass";
+	}
 	return iconName;
 };
 battle_squad_SquadIcon.getIconNPC = function(_unitType,_race,_techLevel) {//// FOR WESTARIA ICON
@@ -19115,6 +18962,10 @@ battle_squad_SquadIcon.getIconNPC = function(_unitType,_race,_techLevel) {//// F
 		return null;
 	}
 	var iconName = "IconT" + (_techLevel == null ? "null" : "" + _techLevel) + raceChar + battle_unit_CombatUnitData.getCombatUnitTypeName(_unitType) + "Class";
+	//// 同 getIcon：化身只有公国那套符号，帝国借用"符号图形"，圆底色仍按阵营画。
+	if(iconName == "IconT3_E_MagicClass") {
+		return "IconT3_W_MagicClass";
+	}
 	return iconName;
 };
 battle_squad_SquadIcon.getIconColorFrame = function(_race) {
@@ -19123,10 +18974,10 @@ battle_squad_SquadIcon.getIconColorFrame = function(_race) {
 	case 0:
 		throw new js__$Boot_HaxeError("Incompatible type");
 	case 1:
-		frameColor = 1; //// change the fream color on edicts page
+		frameColor = 4;
 		break;
 	case 2:
-		frameColor = 4; 
+		frameColor = 1;
 		break;
 	case 3:
 		frameColor = 2;
@@ -19186,7 +19037,9 @@ battle_squad_SquadIcon.prototype = {
 		if(this.m_sqIcon == null) {
 			return;
 		}
-		this.color_a_.gotoFrame(this.color_a_.get_totalFrames() - Math.floor(this.color_a_.get_totalFrames() * _squad.getHealthFactor()) + 1);
+		var count = this.color_a_.get_totalFrames();
+		var frame = count - Math.floor(count * _squad.getHealthFactor()) + 1;
+		this.color_a_.gotoFrame(Math.max(1,Math.min(count,frame)));
 		if(_squad.isAtFort() == false) {
 			var u = _squad.getMainUnit();
 			if(u != null) {
@@ -19232,21 +19085,11 @@ battle_squad_SquadIcon.prototype = {
 		this.frame_a_ = iriysoft_helper_Fwh.GetChildA(this.m_iconBack,["mcIconFrame"]);
 		this.frame_a_.stop();
 		this.frame_a_.set_visible(true);
-		this.color_a_.gotoFrame(battle_squad_SquadIcon.getIconColorFrame(_armyStat.side));
+		this.color_a_.gotoFrame(1); // Full health. The clip name already selects the faction.
 		ic.addChild(this.m_iconBack);
 		this.createLevelSatusAnim(_squad.getCurLevel());
 		this.actionStatusUpdated(_squad.getCurActionStatus());
 		this.createMoraleSatusAnim(_squad.getCurMoraleStatus());
-		
-		if (_armyStat.side._hx_index == 2) {
-			var iconClass = battle_squad_SquadIcon.getIconNPC(_armyStat.unitType,_armyStat.side,_armyStat.techLevel);
-			if(iconClass != null) {
-				var mcIconClass = Hlp.FromBattleDataV(iconClass);
-				mcIconClass.set_x(0);
-				mcIconClass.set_y(0);
-				ic.addChild(mcIconClass);
-			}
-		}
 		var iconClass = battle_squad_SquadIcon.getIconNPC(_armyStat.unitType,_armyStat.side,_armyStat.techLevel);
 		if(iconClass != null) {
 			var mcIconClass = Hlp.FromBattleDataV(iconClass);
@@ -21883,6 +21726,11 @@ battle_unit_param_UnitProperties.addFreezeEffect = function(_effSet,_time,_unitI
 	_effSet.push(new battle_unit_param_UnitPropertyAddPercent(_unitID,"ATK_FREEZ",battle_unit_param_UnitParams.PRP_ATTACK_SPEED,_val,_time,2));
 };
 battle_unit_param_UnitProperties.convertTypeToSize = function(_stat) {
+	//// 召唤时 manualCreateSquad 会拷一份兵种定义改 side（拷贝上带 __sideBaseStat），
+	//// 下面的特判是对象同一性，先把拷贝拆回原对象，否则化身会掉回普通体型。
+	if(_stat != null && _stat.__sideBaseStat != null) {
+		_stat = _stat.__sideBaseStat;
+	}
 	switch(_stat.unitType._hx_index) {
 	case 3:
 		return battle_unit_UnitSize.Middle;
@@ -22143,10 +21991,12 @@ battle_unit_param_UnitProperties.prototype = $extend(base_param_PropertySet.prot
 	,power: null
 	,bonusSpeedKoeff: null
 	,getAttackDistance: function() {
-		if(this.m_armyStat.unitType._hx_index == 3) {
+		//// 同上：召唤拷贝要拆回原对象，否则化身的 30 码射程会掉回默认 12。
+		var _stat = this.m_armyStat != null && this.m_armyStat.__sideBaseStat != null ? this.m_armyStat.__sideBaseStat : this.m_armyStat;
+		if(_stat.unitType._hx_index == 3) {
 			return 16;
 		} else {
-			switch(this.m_armyStat) {
+			switch(_stat) {
 			case battle_ArmyStat.AVATAR_T3_W:
 				return 30;
 			case battle_ArmyStat.GIANTBOTS_T3_B:
@@ -22782,9 +22632,10 @@ data_CompanyInfo.create = function(_id) {
 	return cmp;
 };
 data_CompanyInfo.getCrestFrameNum = function(_combatantRace) {
-	// CrestSet 渲染帧序(实测): 1=空 2=部落红兽首 3=教会蓝龙 4=公国绿盾(tile172)
-	// 帝国走 4 + 运行时黑钟覆盖(帧902)，见 ApplyEmpireCrestBell
+	// c4421e4 CrestSet: shield, horde, cult, empire.
 	switch(_combatantRace._hx_index) {
+	case 2: return 1;
+	case 1: return 4;
 	case 3:
 		return 2;
 	case 4:
@@ -22856,9 +22707,7 @@ data_LevelInfo.prototype = {
 		return levelUID;
 	}
 	,getMissionCaption: function() {
-		// 绿旗(0)=初版瑞瓦迪斯帝国：沿用帝国线文案（case 3 那张表），
-		// 公国(西利亚)在这套设定里是敌方阵营，不再作为可选战役（docs 第九节）。
-		switch(this.m_companyId == 0 ? 3 : this.m_companyId) {
+		switch(this.m_companyId) {
 
 		case 0:
 			switch(this.m_levelNum) {
@@ -22980,8 +22829,7 @@ data_LevelInfo.prototype = {
 		return "> CAPTION <";
 	}
 	,getMissionText: function() {
-		// 同上：绿旗复用帝国线描述
-		switch(this.m_companyId == 0 ? 3 : this.m_companyId) {
+		switch(this.m_companyId) {
 
 		case 0:
 			switch(this.m_levelNum) {
@@ -23158,10 +23006,9 @@ data_LevelInfo.prototype = {
 		// 一一对应（不再依赖手写配置，也不会出现 seek null 崩溃）。
 		var enemyPlayers = [];
 		var playerRace = data_CompanyInfo.create(this.m_companyId).getRace();
-		var markerCls = "Level" + (this.m_levelNum + 1 + this.m_companyId * 10 >= 31 && this.m_levelNum + 1 + this.m_companyId * 10 <= 40 ? this.m_levelNum + 1 : this.m_levelNum + 1 + this.m_companyId * 10) + "GraphMarkersClass";
-		var uid = this.m_levelNum + 1 + this.m_companyId * 10;
+		var uid = this.getLevelUID();
 		var lvlNum = uid >= 31 && uid <= 40 ? uid - 30 : uid;
-		markerCls = "Level" + lvlNum + "GraphMarkersClass";
+		var markerCls = "Level" + lvlNum + "GraphMarkersClass";
 		var nodeRaces = Hlp.getLevelMarkerRaces(markerCls);
 		if(nodeRaces == null || nodeRaces.length == 0) {
 			nodeRaces = [battle_CombotantRace.TheEmpire];
@@ -23169,7 +23016,7 @@ data_LevelInfo.prototype = {
 		var seenRaces = { };
 		var _g = 0;
 		while(_g < nodeRaces.length) {
-			var r = nodeRaces[_g];
+			var r = Hlp.markerRace(uid,nodeRaces[_g]);
 			++_g;
 			var key = r._hx_index;
 			if(key == playerRace._hx_index || seenRaces.hasOwnProperty(key)) {
@@ -26939,6 +26786,9 @@ hud_GamePanel.prototype = $extend(iriysoft_core_templates_BaseObject.prototype,{
 		var frameColor = this.ref_level.playerRaceIndex();
 		this.m_window = ui_BattleScr.game_panel_c();
 		var panel = iriysoft_helper_Fwh.GetChildC(this.m_window,["mcStatPanel"]);
+		if(this.ref_level.player().getRace() == battle_CombotantRace.TheEmpire) {
+			Hlp.ApplyEmpireChrome(ui_BattleScr.scr());
+		}
 		var btn = iriysoft_helper_Fwh.ButtonInitByName(ui_BattleScr.scr(),"button_speed_",$bind(this,this.OnSpeed),GameApp.gm_ctx_.gui_snd);
 		iriysoft_helper_Fwh.ButtonSetVisible(btn,"_speed_2",false);
 		iriysoft_helper_Fwh.ButtonInitByName(this.m_window,"button_menu_",$bind(this,this.OnMenuClick),GameApp.gm_ctx_.gui_snd);
@@ -27009,7 +26859,7 @@ hud_GamePanel.prototype = $extend(iriysoft_core_templates_BaseObject.prototype,{
 		var btn = iriysoft_helper_Fwh.ButtonInitByName(this.m_window,"button_action" + _butID,$bind(this,this.OnActionClick),GameApp.gm_ctx_.gui_snd);
 		Hlp.ApplyDisabledFilterToButton(btn);
 		btn.userData.additionalID = _butID;
-		iriysoft_helper_Fwh.ButtonGotoAndStopByName(btn,"mcIconSet",spell.id + 1);
+		iriysoft_helper_Fwh.ButtonGotoAndStopByName(btn,"mcIconSet",Hlp.spellIconFrame(spell.id));
 		if(_butID < 3) {
 			iriysoft_helper_Fwh.ButtonSetTextByName(btn,"txtMana",spell.cost == null ? "null" : "" + spell.cost);
 		}
@@ -27449,7 +27299,9 @@ hud_WindowContentManager.prototype = {
 	,createUnitButtonIcon: function(_butID) {
 		var cmb = this.getCombotant();
 		var unitType = battle_unit_CombatUnitData.getUnitTypeByID(_butID);
-		var icon = Hlp.FromBattleDataV(battle_squad_SquadIcon.getIcon(unitType,cmb.getRace(),cmb.getUnitTechLevel(unitType)));
+		// Use the same stat as recruitment cost and tooltip, including legacy swaps.
+		var stat = cmb.getArmyStateByType(unitType);
+		var icon = Hlp.FromBattleDataV(battle_squad_SquadIcon.getIconNPC(stat.unitType,stat.side,stat.techLevel));
 		icon.set_scaleX(icon.set_scaleY(1.5));
 		return icon;
 	}
@@ -36415,7 +36267,7 @@ level_NodeContent.prototype = $extend(base_BObject.prototype,{
 		case 1:
 			this.goldSpeed = 0;
 			this.supplyPower = 1;
-			this.name = _owner.getRace() == battle_CombotantRace.Westaria ? "坟地" : "农场";
+			this.name = _owner.getRace() == battle_CombotantRace.TheEmpire ? "坟地" : "农场";
 			break;
 		case 2:
 			this.goldSpeed = 2;
@@ -37087,7 +36939,7 @@ level_FKeyNodeContent.prototype = $extend(level_KeyNodeContent.prototype,{
 		default:
 		}
 		this.m_healthBar.set_x(this.m_panelCenter.x);
-		this.m_healthBar.set_y(this.m_panelCenter.y - 80);
+		this.m_healthBar.set_y(Math.max(20,this.m_panelCenter.y - 80));
 		this.updateHealthBar(this.getHP(),this.getMaxHP());
 		this.setLevel(this.m_level);
 		return this;
@@ -37123,7 +36975,7 @@ level_FKeyNodeContent.prototype = $extend(level_KeyNodeContent.prototype,{
 			dist = (iconsWidth - this.m_iconPlace.get_numChildren() * iconRadRad) / (this.m_iconPlace.get_numChildren() - 1) | 0;
 		}
 		var icPosX = this.m_panelCenter.x - iconsWidth / 2 + iconRadRad / 2 | 0;
-		var icPosY = this.m_panelCenter.y - 55 | 0;
+		var icPosY = Math.max(45,this.m_panelCenter.y - 55) | 0;
 		var _g = 0;
 		var _g1 = this.m_iconPlace.get_numChildren();
 		while(_g < _g1) {
@@ -37538,18 +37390,27 @@ level_LevelData.prototype = $extend(base_BObject.prototype,{
 		this.ref_missionStat = null;
 	}
 	,checkWinLoose: function() {
+		//// 胜负是终局：一旦结算过就不再重算，避免"已经胜利又被夺点翻回 ACTIVE/FAILED"
+		if(this.ref_missionStat != null && this.ref_missionStat.missionOverStatus != battle_stat_MissionStats.MISSION_ACTIVE) {
+			return;
+		}
 		var win = true;
 		var loose = true;
+		var keyNodesCount = 0;
 		var kn = this.m_keyNodes.getStorageIterator();
 		while(kn.hasNext()) {
 			var kn1 = kn.next();
+			++keyNodesCount;
 			if(kn1.owner != this.m_playerDescription) {
 				win = false;
 			} else {
 				loose = false;
 			}
 		}
-		if(win) {
+		//// 一个据点都没有时 win/loose 会同时为真；此时保持 ACTIVE，不做任何判定
+		if(keyNodesCount == 0) {
+			this.ref_missionStat.missionOverStatus = battle_stat_MissionStats.MISSION_ACTIVE;
+		} else if(win) {
 			this.ref_missionStat.missionOverStatus = battle_stat_MissionStats.MISSION_COMPLETE;
 		} else if(loose) {
 			this.ref_missionStat.missionOverStatus = battle_stat_MissionStats.MISSION_FAILED;
@@ -38239,8 +38100,7 @@ level_LevelData.prototype = $extend(base_BObject.prototype,{
 		var sqd1 = this.m_squads.getStorageIterator();
 		while(sqd1.hasNext()) {
 			var sqd2 = sqd1.next();
-			///// fix lord's judgement spell
-			if(sqd2.getRace()._hx_index == 2) {
+			if(sqd2.getRace() == _race) {
 				continue;
 			}
 			var u = sqd2.getUnits().iterator();
@@ -38517,6 +38377,14 @@ level_LevelData.prototype = $extend(base_BObject.prototype,{
 	}
 	,castSpell: function(_spell,_combotant) {
 		if(_spell != null && _combotant != null) {
+			//// 大招走 castUltimateSpell（靠蓄力条触发），不参与法力结算
+			if(_spell.type == 2) {
+				return false;
+			}
+			//// 费用不足一律不施放：绝不允许把法力扣成负数（AI 路径与玩家路径共用同一道闸）
+			if(_spell.cost > _combotant.getMana()) {
+				return false;
+			}
 			switch(_spell.type) {
 			case 0:
 				_combotant.castInstanceSpell(_spell.cost);
@@ -38525,7 +38393,11 @@ level_LevelData.prototype = $extend(base_BObject.prototype,{
 				_combotant.castBannerSpell(_spell.cost);
 				break;
 			}
+			//// 返回值是"本次施放是否真的成立"：演出层必须据此决定要不要播动画/召唤，
+			//// 否则会出现"法力不够但特效照样放出来"（未扣费却生效）。
+			return true;
 		}
+		return false;
 	}
 	,castUltimateSpell: function(_combotant) {
 		_combotant.castUltimateSpell();
@@ -38618,17 +38490,6 @@ level_LevelData.prototype = $extend(base_BObject.prototype,{
 			var kn1 = kn.next();
 			if(kn1.isDie() || plrDesr.compare(kn1.owner)) {
 				continue;
-			}
-			// Prevent Empire units controlled by Westaria player from attacking Westaria structures (for database override)
-			// But allow Empire NPCs (enemy) to attack Westaria strongholds
-			if(plr != null && plr.getRace() == battle_CombotantRace.TheEmpire && this.player().getRace() == battle_CombotantRace.Westaria) {
-				var keyNodeOwner = this.m_combotants.getObject(kn1.owner);
-				if(keyNodeOwner != null && keyNodeOwner.getRace() == battle_CombotantRace.Westaria) {
-					// Only skip if the Empire units are controlled by the player (Westaria), not by enemy NPCs
-					if(plr.description.compare(this.m_playerDescription)) {
-						continue;
-					}
-				}
 			}
 			dist2 = p.getDistanceTo(kn1.getPosition(),true) + kn1.getRadius() * kn1.getRadius();
 			if(dist2 <= maxDist2) {
@@ -38879,17 +38740,6 @@ level_LevelLogic.prototype = $extend(level_LevelData.prototype,{
 		while(pdat.hasNext()) {
 			var pdat1 = pdat.next();
 			if(pdat1.keyNode.owner.compare(_keyNode.owner) == false || pdat1.keyNode.isRized()) {
-				// Prevent Empire units controlled by Westaria player from attacking Westaria structures (for database override)
-				// But allow Empire NPCs (enemy) to attack Westaria strongholds
-				if(sourceOwner != null && sourceOwner.getRace() == battle_CombotantRace.TheEmpire && this.player().getRace() == battle_CombotantRace.Westaria) {
-					var targetOwner = this.m_combotants.getObject(pdat1.keyNode.owner);
-					if(targetOwner != null && targetOwner.getRace() == battle_CombotantRace.Westaria) {
-						// Only skip if the Empire units are controlled by the player (Westaria), not by enemy NPCs
-						if(sourceOwner.description.compare(this.m_playerDescription)) {
-							continue;
-						}
-					}
-				}
 				if(pdat1.dist < minDist) {
 					pKN = pdat1.keyNode;
 					minDist = pdat1.dist;
@@ -38924,13 +38774,12 @@ level_LevelLogic.prototype = $extend(level_LevelData.prototype,{
 			}
 		}
 	}
-	,castUlltimateWestaria: function(_cmbnt) {
+	,castUlltimateTheEmpire: function(_cmbnt) {
 		var squadCounter = 0;
 		var race = _cmbnt.getRace();
 		var sq = this.m_squads.getStorageIterator();
 		while(sq.hasNext()) {
 			var sq1 = sq.next();
-			var isPurple = XMLData.getColorID(sq1.getRace()) == "Purple"
 			if(sq1.isEnemyOutFromKeyNode(race)) {
 				++squadCounter;
 			}
@@ -38974,11 +38823,15 @@ level_LevelLogic.prototype = $extend(level_LevelData.prototype,{
 		// 	}
 		// }
 	}
-	,castUlltimateTheEmpire: function(_cmbnt) {
+	,castUlltimateWestaria: function(_cmbnt) {
 		this.castUltimateSpell(_cmbnt);
 	}
 	,tryCastSpell: function(_cmbnt,_timeElapsed) {
 		_cmbnt.useSpellCooldown -= _timeElapsed;
+		//// 冷却下限 0：否则长时间不施法会把冷却欠成负数，之后连随时机都能立刻放
+		if(_cmbnt.useSpellCooldown < 0) {
+			_cmbnt.useSpellCooldown = 0;
+		}
 		if(_cmbnt.useSpellCooldown > 0) {
 			return;
 		}
@@ -39035,8 +38888,7 @@ level_LevelLogic.prototype = $extend(level_LevelData.prototype,{
 		var sq = this.m_squads.getStorageIterator();
 		while(sq.hasNext()) {
 			var sq1 = sq.next();
-			var isGreen = XMLData.getColorID(sq1.getRace()) == "Green"
-			if(!sq1.isAllUnitDead() &&!sq1.__forceKilled && !sq1.isAtFort() && sq1.getRace() != battle_CombotantRace.Bandits && !isGreen) {
+			if(!sq1.isAllUnitDead() && !sq1.__forceKilled && !sq1.isAtFort() && this.checkIsEnemySquad(_cmbnt,sq1)) {
 				danger = this.calcEnemyDanger(sq1,_cmbnt);
 				if(maxDanger < danger) {
 					target = sq1;
@@ -39060,8 +38912,7 @@ level_LevelLogic.prototype = $extend(level_LevelData.prototype,{
 		var sq = this.m_squads.getStorageIterator();
 		while(sq.hasNext()) {
 			var sq1 = sq.next();
-			var isGreen = XMLData.getColorID(sq1.getRace()) == "Green"
-			if(sq1.isInBattle() && isGreen) {
+			if(sq1.isInBattle() && _cmbnt.checkAllySquad(sq1)) {
 				factor = sq1.getHealthFactor();
 				if(factor < minFactor && factor > min2Factor) {
 					minFactor = factor;
@@ -39085,8 +38936,7 @@ level_LevelLogic.prototype = $extend(level_LevelData.prototype,{
 		var sq = this.m_squads.getStorageIterator();
 		while(sq.hasNext()) {
 			var sq1 = sq.next();
-			var isPurple = XMLData.getColorID(sq1.getRace()) == "Purple"
-			if(sq1.isInBattle() && isPurple) {
+			if(sq1.isInBattle() && _cmbnt.checkAllySquad(sq1)) {
 				factor = sq1.getHealthFactor();
 				if(factor < minFactor && factor > min2Factor) {
 					minFactor = factor;
@@ -39134,9 +38984,7 @@ level_LevelLogic.prototype = $extend(level_LevelData.prototype,{
 
 		while(sq.hasNext()) {
 			var sq1 = sq.next();
-			var isPurple = XMLData.getColorID(sq1.getRace()) == "Purple"
-
-			if(isPurple && sq1.isInBattle()) {
+			if(_cmbnt.checkAllySquad(sq1) && sq1.isInBattle()) {
 				enemySet = sq1.getEnemies();
 				var _g = 0;
 				while(_g < enemySet.length) {
@@ -39906,17 +39754,11 @@ level_LevelVisual.prototype = $extend(level_LevelLogic.prototype,{
 		if(level_LevelVisual.mode.checkState(4)) {
 			return true;
 		}
-		//// Remove control of Green (Westaria) units in first campaign
-		if(_race == battle_CombotantRace.Westaria && GameApp.gm_ctx_ != null && GameApp.gm_ctx_.profile != null && GameApp.gm_ctx_.profile.selectedCompany() != null) {
-			return false;
-		}
-		//// 上帝视角，直接控制所有电脑派的亡灵兵， 可以加控制其他的
-		if(this.player().getRace() == battle_CombotantRace.Westaria && _race == battle_CombotantRace.TheEmpire) {
-			return true;
-		}
 		return _race == this.player().getRace();
 	}
 	,checkPlayerControll: function(_combotantDecr) {
+		// Neutral defenders such as ogres have no owner.
+		if(_combotantDecr == null) return false;
 		if(level_LevelVisual.mode.checkState(4)) {
 			return true;
 		}
@@ -40002,7 +39844,7 @@ level_LevelVisual.prototype = $extend(level_LevelLogic.prototype,{
 		} else if(_spellID == battle_spell_SpellInfo.BANNER_OF_DESECRATION.id) {
 			list = ["BannerAuraDesecrationClass","BannerDesecrationClass"];
 		} else if(_spellID == battle_spell_SpellInfo.RAISE_THE_DEAD.id) {/////
-			list = ["BannerAuraHeroismClass","BannerHeroismClass","CursorOn_HeroismClass","CursorOff_HeroismClass"];
+			list = ["RaiseDeadSpellEffectClass","CursorOn_HeroismClass","CursorOff_HeroismClass"];
 		} else if(_spellID == battle_spell_SpellInfo.TERROR.id) {
 			list = ["TerrorSpellEffectClass","TerrorFlyingBatEffectClass","TerrorSplashEffectClass"];
 		} else if(_spellID == battle_spell_SpellInfo.SUMMON_STONEWORMS.id) {
@@ -40033,7 +39875,7 @@ var level_Level = function(_def) {
 	this.m_frameSelecRect = new openfl_geom_Rectangle();
 	this.m_isFrameSelectStarted = false;
 	this.signalDisableSpellMode_ = new hxsignal_impl_Signal0();
-	this.ICON_LIST = [["CursorOn_LordsJudgementClass","CursorOff_LordsJudgementClass","CursorOn_HealClass","CursorOff_HealClass","CursorOn_HeroismClass","CursorOff_HeroismClass","",""],["CursorOn_StoneWormClass","CursorOff_StoneWormClass","CursorOn_DisentombClass","CursorOff_DisentombClass","CursorOn_BloodlustClass","CursorOff_BloodlustClass","",""],["CursorOn_IceBlastClass","CursorOff_IceBlastClass","CursorOn_MistyClonesClass","CursorOff_MistyClonesClass","CursorOn_LiberationClass","CursorOff_LiberationClass","",""]];
+	this.ICON_LIST = [["CursorOn_LordsJudgementClass","CursorOff_LordsJudgementClass","CursorOn_HealClass","CursorOff_HealClass","CursorOn_HeroismClass","CursorOff_HeroismClass","",""],["CursorOn_StoneWormClass","CursorOff_StoneWormClass","CursorOn_DisentombClass","CursorOff_DisentombClass","CursorOn_BloodlustClass","CursorOff_BloodlustClass","",""],["CursorOn_IceBlastClass","CursorOff_IceBlastClass","CursorOn_MistyClonesClass","CursorOff_MistyClonesClass","CursorOn_LiberationClass","CursorOff_LiberationClass","",""],["CursorOn_LordsJudgementClass","CursorOff_LordsJudgementClass","CursorOn_HeroismClass","CursorOff_HeroismClass","CursorOn_HealClass","CursorOff_HealClass","",""]];
 	this.signalSelectNodeContent_ = new hxsignal_impl_Signal1();
 	level_LevelVisual.call(this,null);
 	if(_def != null) {
@@ -40042,7 +39884,33 @@ var level_Level = function(_def) {
 };
 $hxClasses["level.Level"] = level_Level;
 level_Level.__name__ = "level.Level";
+level_Level.getUltimateSpellByRace = function(_race) {
+	//// 大招的单一事实来源：HUD 第 4 格图标、提示文案、实际演出都必须走这张表，
+	//// 否则会出现"图标/提示是 A 法术、放出来是 B 法术"（历史上帝国与公国就是错位的）。
+	switch(_race._hx_index) {
+	case 1:
+		return battle_spell_SpellInfo.CALL_OF_THE_GRAVE;
+	case 2:
+		return battle_spell_SpellInfo.SIGN_OF_THE_ADVENT;
+	case 3:
+		return battle_spell_SpellInfo.CATACLYSM;
+	case 4:
+		return battle_spell_SpellInfo.GRAND_TRANSFORMATION;
+	default:
+	}
+	return null;
+};
 level_Level.getSpellInfoByRace = function(_spellNum,_race) {
+	// Use the actual ultimate and slot order, including the DLC priority list.
+	if(_spellNum == 3) {
+		var ultimate = level_Level.getUltimateSpellByRace(_race);
+		if(ultimate != null) {
+			return ultimate;
+		}
+	}
+	if(_spellNum >= 0 && _spellNum < 3 && _race._hx_index >= 1 && _race._hx_index <= 4) {
+		return battle_CombotantData.getSpellInfoList(_race)[_spellNum];
+	}
 	var spellID = _spellNum + level_LevelVisual.getRaceID(_race) * 4;
 	return battle_spell_SpellData.getSpellInfo(spellID);
 };
@@ -40102,23 +39970,23 @@ level_Level.prototype = $extend(level_LevelVisual.prototype,{
 		this.addVisualEffect(animEff,3);
 	}
 	,castSpell: function(_spell,_combotant) {
-		//// 所有小技能， 前3个绿国的已经换成亡灵的了
-		level_LevelVisual.prototype.castSpell.call(this,_spell,_combotant);
+		//// 先结算：只有真正扣到费才继续演出，避免"没扣费却放出特效/召唤"。
+		if(level_LevelVisual.prototype.castSpell.call(this,_spell,_combotant) !== true) {
+			return false;
+		}
 		this.m_guiMustUpdate = true;
 		if(_spell.id == battle_spell_SpellInfo.LORDS_JUDGEMENT.id) {
-			this.createSpellTerror(_spell,_combotant);
-		} else if(_spell.id == battle_spell_SpellInfo.BANNER_OF_CONSECRATION.id) {
-			this.createSpellDesecration(_spell,_combotant);
-		} else if(_spell.id == battle_spell_SpellInfo.BANNER_OF_HEROISM.id) {
-			this.createSpellRaiseDead(_spell,_combotant);
-		} else if(_spell.id == battle_spell_SpellInfo.SIGN_OF_THE_ADVENT.id) {
-			this.manualCreateSquad(_spell.position,_combotant,battle_ArmyStat.AVATAR_T3_W);
-		} else if(_spell.id == battle_spell_SpellInfo.BANNER_OF_DESECRATION.id) {
-			this.createSpellHealing(_spell,_combotant);
-		} else if(_spell.id == battle_spell_SpellInfo.RAISE_THE_DEAD.id) {
-			this.createSpellHeroism(_spell,_combotant);
-		} else if(_spell.id == battle_spell_SpellInfo.TERROR.id) {
 			this.createSpellLightning(_spell,_combotant);
+		} else if(_spell.id == battle_spell_SpellInfo.BANNER_OF_CONSECRATION.id) {
+			this.createSpellHealing(_spell,_combotant);
+		} else if(_spell.id == battle_spell_SpellInfo.BANNER_OF_HEROISM.id) {
+			this.createSpellHeroism(_spell,_combotant);
+		} else if(_spell.id == battle_spell_SpellInfo.BANNER_OF_DESECRATION.id) {
+			this.createSpellDesecration(_spell,_combotant);
+		} else if(_spell.id == battle_spell_SpellInfo.RAISE_THE_DEAD.id) {
+			this.createSpellRaiseDead(_spell,_combotant);
+		} else if(_spell.id == battle_spell_SpellInfo.TERROR.id) {
+			this.createSpellTerror(_spell,_combotant);
 		} else if(_spell.id == battle_spell_SpellInfo.SUMMON_STONEWORMS.id) {
 			this.createSpellStoneworms(_spell,_combotant);
 		} else if(_spell.id == battle_spell_SpellInfo.DISENTOMB.id) {
@@ -40132,16 +40000,17 @@ level_Level.prototype = $extend(level_LevelVisual.prototype,{
 		} else if(_spell.id == battle_spell_SpellInfo.BANNER_OF_LIBERATION.id) {
 			this.createSpellLiberation(_spell,_combotant);
 		}
+		return true;
 	}
 	,castUltimateSpell: function(_combotant) {
 		var messageClass;
 		switch(_combotant.getRace()._hx_index) {
 		//// 点图标后的大招动画： 顺序：亡灵， 绿， 红， 冰
 		case 1:
-			messageClass = "UltimateMessage1Class";
+			messageClass = "UltimateMessage3Class";
 			break;
 		case 2: 
-			messageClass = "UltimateMessage3Class";////
+			messageClass = "UltimateMessage1Class";
 			break;
 		case 3:
 			messageClass = "UltimateMessage2Class";
@@ -40170,10 +40039,10 @@ level_Level.prototype = $extend(level_LevelVisual.prototype,{
 		switch(_combotant.getRace()._hx_index) {
 		////大招顺序： 亡灵， 绿， 红， 冰
 		case 1:
-			info = this.createSpellSingOfTheAdvent(_combotant);
+			info = this.createCallToTheGrave(_combotant);
 			break;
 		case 2:
-			info = this.createCallToTheGrave(_combotant);////
+			info = this.createSpellSingOfTheAdvent(_combotant);
 			break;
 		case 3:
 			info = this.createSpellCataclysm(_combotant);
@@ -40182,52 +40051,39 @@ level_Level.prototype = $extend(level_LevelVisual.prototype,{
 			info = this.createGrandTransforamation(_combotant);
 			break;
 		default:
-			info = this.createSpellSingOfTheAdvent(_combotant);
+			info = null;
+		}
+		//// 没定义大招的阵营（无主/土匪）不再兜底召唤化身，避免"不该有大招的单位放出大招"
+		if(info == null) {
+			return;
+		}
+		//// 一致性：演出返回的法术必须就是 HUD 第 4 格显示的那个（getUltimateSpellByRace）
+		if(info != level_Level.getUltimateSpellByRace(_combotant.getRace())) {
+			haxe_Log.trace("ultimate spell mismatch",{ fileName : "src/level/Level.hx", lineNumber : 220, className : "level.Level", methodName : "_realCastUltimateSpell", customParams : [info.id]});
 		}
 		this.signalCastUltimate_.emit(info);
 	}
 	,createCallToTheGrave: function(_combotant) {
 		var race = _combotant.getRace();
-		var unitType;
-		var pos;
-		var baseCount = battle_spell_SpellInfo.CALL_OF_THE_GRAVE.power | 0;
-		var maxUnitsBonus = _combotant.bonuses.getBonus(44);
-		var count = maxUnitsBonus > 0 ? maxUnitsBonus : baseCount;
-		var randomCounter;
-		var saveRandomCounter;
-		var esq;
-		var myKn = this.seekKeyNodeForSummon(_combotant);
-		var _g = 0;
-		var _g1 = count;
-		while(_g < _g1) {
-			var i = _g++;
-			randomCounter = Math.round(Math.random() * 20) + 1;
-			saveRandomCounter = randomCounter;
-			while(randomCounter > 0) {
-				var iter = this.getSquadsIterator();
-				while(iter.hasNext()) {
-					var sqd = iter.next();
-					var sqdRace = sqd.getRace();
-					var isPurple = XMLData.getColorID(sqdRace) == "Purple" && race._hx_index != 2;
-					if(sqd.isEnemyOutFromKeyNode(race) && !isPurple) {
-						--randomCounter;
-						if(randomCounter <= 0) {
-							unitType = sqd.getUnitType();
-							pos = sqd.getMainUnit().getPosition();
-							sqd.forceKill();
-							esq = this.manualCreateSquad(pos,_combotant,_combotant.getArmyStateByType(unitType));
-							esq.forceMoveToKeyNode(myKn);
-							esq.moveTo(pos.x,pos.y);
-							this.sendToAttackFrom(myKn,esq);
-							this.createSingleAnimEffect("TerrorSpellEffectClass",pos.x,pos.y,3);
-							break;
-						}
-					}
-				}
-				if(saveRandomCounter == randomCounter) {
-					break;
-				}
-			}
+		// Choose from a finite snapshot. Do not revisit killed or newly raised squads.
+		var targets = [];
+		var it = this.getSquadsIterator();
+		while(it.hasNext()) {
+			var squad = it.next();
+			if(!squad.__forceKilled && !squad.isAllUnitDead() && squad.isEnemyOutFromKeyNode(race)
+				&& squad.getRace() != battle_CombotantRace.TheEmpire) targets.push(squad);
+		}
+		var limit = battle_spell_SpellInfo.CALL_OF_THE_GRAVE.power + _combotant.bonuses.getBonus(44);
+		var home = this.seekKeyNodeForSummon(_combotant);
+		while(targets.length && limit-- > 0) {
+			var target = targets.splice(Math.floor(Math.random()*targets.length),1)[0];
+			var unit = _combotant.getArmyStateByType(target.getUnitType());
+			if(!unit) continue;
+			var pos = target.getMainUnit().getPosition().getCopy();
+			target.forceKill();
+			var raised = this.manualCreateSquad(pos,_combotant,unit);
+			if(home != null && _combotant !== this.player()) this.sendToAttackFrom(home,raised);
+			this.createSingleAnimEffect("TerrorSpellEffectClass",pos.x,pos.y,3);
 		}
 		return battle_spell_SpellInfo.CALL_OF_THE_GRAVE;
 	}
@@ -40304,6 +40160,27 @@ level_Level.prototype = $extend(level_LevelVisual.prototype,{
 		}
 	}
 	,manualCreateSquad: function(_pos,_combotant,armyStat) {
+		//// armyStatSideOverride: 召唤类法术若给了"别的阵营的兵种定义"（帝国大招借用的
+		//// 「主的化身」定义登记在 Westaria 公国名下），单位配色/图标会按定义走 → 紫方召出公国配色。
+		//// 这里浅拷贝一份并把 side 改成施放者阵营，不改动全局定义表（避免污染其它调用方）。
+		if(_combotant != null && _combotant.getRace != null && armyStat != null && armyStat.side != _combotant.getRace()) {
+			var sideFixed = Object.create(Object.getPrototypeOf(armyStat));
+			for(var k in armyStat) {
+				if(Object.prototype.hasOwnProperty.call(armyStat,k)) { sideFixed[k] = armyStat[k]; }
+			}
+			sideFixed.side = _combotant.getRace();
+			//// 只改归属不够：createUnitDef 会按 side 选调色板，改成帝国就去找
+			//// PurpleMagic3_<方向>_Go —— 这套美术不存在（仓库里只有 GreenMagic3），
+			//// 于是抛 "Unknown anim: PurpleMagic3Down_Go" 并且一个小队都召不出来。
+			//// 这里把动画调色板钉回定义时的颜色：归属/兵牌跟着施放者，贴图仍取它自己那套。
+			if(sideFixed.animData == null) {
+				sideFixed.animData = new battle_unit_UnitPhaseNameModifier(XMLData.getColorID(armyStat.side));
+			}
+			//// 体积/射程的特判按对象同一性写（switch(_stat) case AVATAR_T3_W），
+			//// 拷贝会丢掉 → 化身会从"巨大"退回普通体型、射程 30 退回 12。留一条回指。
+			sideFixed.__sideBaseStat = armyStat;
+			armyStat = sideFixed;
+		}
 		var sq = this.constructSquad(_combotant.description,armyStat,_combotant.createArmyStatBonus(armyStat));
 		sq.moveTo(_pos.x,_pos.y);
 		this.squadIconLayer().addChild(sq.icon());
@@ -40311,48 +40188,11 @@ level_Level.prototype = $extend(level_LevelVisual.prototype,{
 		return sq;
 	}
 	,createSpellRaiseDead: function(_spell,_combotant) {
-		var bonus15 = _combotant.bonuses.getBonus(15);
-		var armyStat = null;
-		var sq = null;
-		var pos = _spell.position;
-		
-		// Helper function to select unit type
-		var selectUnitType = function() {
-			if(bonus15 >= 15) {
-				var rand = Math.random();
-				if(rand < 0.33) {
-					return Math.random() > 0.5 ? battle_ArmyStat.armyStatBD.h[1].h[2].h[2] : battle_ArmyStat.armyStatBD.h[1].h[2].h[2];
-				} else if(rand < 0.66) {
-					return Math.random() > 0.5 ? battle_ArmyStat.armyStatBD.h[1].h[4].h[2]:  battle_ArmyStat.armyStatBD.h[1].h[4].h[2];
-				} else {
-					return Math.random() > 0.5 ? battle_ArmyStat.armyStatBD.h[1].h[0].h[2] : battle_ArmyStat.armyStatBD.h[1].h[0].h[2];
-				}
-			} else {
-				return Math.random() > 0.5 ? battle_ArmyStat.armyStatBD.h[1].h[0].h[2] : battle_ArmyStat.armyStatBD.h[1].h[0].h[2];
-			}
-		};
-		
-		var createSquad = $bind(this,function(_pos,_combotant,_armyStat) {
-			var _sq = null;
-			if(_combotant.description == this.player().description) {
-				_sq = this.manualCreateSquad(_pos,_combotant,_armyStat);
-				this.sendSquadTo(_sq,_sq.getMainUnit().getPosition());
-			} else {
-				var kn = this.seekKeyNodeForSummon(_combotant);
-				var calcPos = this.calcPointForKeyNodeSummon(kn);
-				_sq = this.manualCreateSquad(calcPos,_combotant,_armyStat);
-				this.sendToAttackFrom(kn,_sq);
-			}
-			return _sq;
-		});
-		
-		// First upgrade: summon two batches if bonus >= 7
-		var numBatches = bonus15 >= 7 ? 2 : 1;
-		for(var i = 0; i < numBatches; i++) {
-			armyStat = selectUnitType();
-			sq = createSquad(pos,_combotant,armyStat);
-		}
-		
+		var stat = Math.random() < 0.5 ? battle_ArmyStat.UNDYING_ARCHERS_T1_E : battle_ArmyStat.UNDYING_WARRIORS_T1_E;
+		var home = _combotant === this.player() ? null : this.seekKeyNodeForSummon(_combotant);
+		var pos = home == null ? _spell.position : this.calcPointForKeyNodeSummon(home);
+		var sq = this.manualCreateSquad(pos,_combotant,stat);
+		if(home != null) this.sendToAttackFrom(home,sq);
 		this.createSingleAnimEffect("RaiseDeadSpellEffectClass",pos.x,pos.y,3);
 		this.playSpellSound(_spell);
 	}
@@ -40603,32 +40443,9 @@ level_Level.prototype = $extend(level_LevelVisual.prototype,{
 		var race = _combotant.getRace();
 		var rad = _spell.radius;
 		var pos = new base_Position(_spell.position.x,_spell.position.y);
-		var myKn = this.seekKeyNodeForSummon(_combotant);
-		var unitType;
-		var sqdPos;
-		var esq;
-		var isPurple;
-		var lightningBonus = _combotant.bonuses.getBonus(10);
-		var transferChance = lightningBonus / 100;
 		while(iter.hasNext()) {
 			sqd = iter.next();
-			//// here, NPC Westaria always return race._hx_index == 2.
-			if(sqd.getRace() != race || race._hx_index==2) {
-				if(sqd.checkUnitAtRadius(pos,rad)) {
-					sqd.enableTerror();
-					isPurple = XMLData.getColorID(sqd.getRace()) == "Purple" && race._hx_index != 2;
-					if(sqd.isEnemyOutFromKeyNode(race) && !isPurple && Math.random() < transferChance) {
-						unitType = sqd.getUnitType();
-						sqdPos = sqd.getMainUnit().getPosition();
-						sqd.forceKill();
-						esq = this.manualCreateSquad(sqdPos,_combotant,_combotant.getArmyStateByType(unitType));
-						esq.forceMoveToKeyNode(myKn);
-						esq.moveTo(sqdPos.x,sqdPos.y);
-						this.sendToAttackFrom(myKn,esq);
-						this.createSingleAnimEffect("TerrorSpellEffectClass",sqdPos.x,sqdPos.y,3);
-					} 
-				}
-			}
+			if(!_combotant.checkAllySquad(sqd) && sqd.checkUnitAtRadius(pos,rad)) sqd.enableTerror();
 		}
 		this.createSingleAnimEffect("TerrorSpellEffectClass",pos.x,pos.y,3);
 		this.createSingleAnimEffect("TerrorFlyingBatEffectClass",pos.x,pos.y,3);
@@ -40783,15 +40600,7 @@ level_Level.prototype = $extend(level_LevelVisual.prototype,{
 				this.ref_selectedNodeContent.set_highlight(false);
 			}
 			if(((this.ref_rglObjectUnderCursor) instanceof level_NodeContent)) {
-				/////点开绿国城堡就没有东西了
-				var node = this.ref_rglObjectUnderCursor;
-				if (node && node.m_raceID == 3) { this.ref_selectedNodeContent = null; }
-				// else if ( node && node.owner && node.owner.m_index == 2) {
-				// 	this.ref_selectedNodeContent = null;
-				// }
-				else {
-				this.ref_selectedNodeContent = node;
-				}
+				this.ref_selectedNodeContent = this.ref_rglObjectUnderCursor;
 
 			} else {
 				this.ref_selectedNodeContent = null;
@@ -40876,7 +40685,12 @@ level_Level.prototype = $extend(level_LevelVisual.prototype,{
 	,enableCurPlayerSpellMode: function(_butonID) {
 		var spellData = this.player().getSpells()[_butonID];
 		if(spellData != null) {
-			this.enableSpellMode(new battle_spell_SpellData(spellData,this.player().bonuses));
+			//// 注意：spellData 本身已经是 SpellData（建表时已经过一次 modifyParam）。
+			//// 这里若再 new battle_spell_SpellData(spellData,...) 会把消耗/时长加成算两遍，
+			//// 与 HUD 显示的数字对不上；所以只做浅拷贝。
+			var copy = new battle_spell_SpellData();
+			copy.copyFromSpellData(spellData);
+			this.enableSpellMode(copy);
 		}
 	}
 	,buttonSpellIsAvailable: function(_butonID) {
@@ -41186,14 +41000,7 @@ level_Level.prototype = $extend(level_LevelVisual.prototype,{
 		selectFrame.height = Math.abs(_rect.height);
 		while(iter.hasNext()) {
 			sq = iter.next();
-			var isPlayerSquad = sq.getRace() == this.player().getRace();
-			//// 可以选择电脑亡灵兵 Allow Westaria to select Empire units (for database override)
-			if(!isPlayerSquad && this.player().getRace() == battle_CombotantRace.Westaria && sq.getRace() == battle_CombotantRace.TheEmpire) {
-				isPlayerSquad = true;
-			}
-			if(this.player().getRace() == battle_CombotantRace.Westaria && sq.getRace() == battle_CombotantRace.Westaria) {
-				isPlayerSquad = false;
-			}
+			var isPlayerSquad = this.checkPlayerControll(sq.getOwner());
 			if(isPlayerSquad) {
 				if(selectFrame.contains(sq.icon().get_x(),sq.icon().get_y())) {
 					sq.select2SquadIcon(true,this.m_multiSelectedFilters);
@@ -41208,14 +41015,7 @@ level_Level.prototype = $extend(level_LevelVisual.prototype,{
 		var iter = this.m_squads.getStorageIterator();
 		while(iter.hasNext()) {
 			sq = iter.next();
-			var isPlayerSquad = sq.getRace() == this.player().getRace();
-			//// 可以选择电脑亡灵兵 Allow Westaria to deselect Empire units (for database override)
-			if(!isPlayerSquad && this.player().getRace() == battle_CombotantRace.Westaria && sq.getRace() == battle_CombotantRace.TheEmpire) {
-				isPlayerSquad = true;
-			}
-			if(this.player().getRace() == battle_CombotantRace.Westaria && sq.getRace() == battle_CombotantRace.Westaria) {
-				isPlayerSquad = false;
-			}
+			var isPlayerSquad = this.checkPlayerControll(sq.getOwner());
 			if(isPlayerSquad) {
 				sq.select2SquadIcon(false,null);
 			}
@@ -41228,14 +41028,7 @@ level_Level.prototype = $extend(level_LevelVisual.prototype,{
 		var iter = this.m_squads.getStorageIterator();
 		while(iter.hasNext()) {
 			sq = iter.next();
-			var isPlayerSquad = sq.getRace() == this.player().getRace();
-			//// 允许派 Allow Westaria to command Empire units 
-			if(!isPlayerSquad && this.player().getRace() == battle_CombotantRace.Westaria && sq.getRace() == battle_CombotantRace.TheEmpire) {
-				isPlayerSquad = true;
-			}
-			if(this.player().getRace() == battle_CombotantRace.Westaria && sq.getRace() == battle_CombotantRace.Westaria) {
-				isPlayerSquad = false;
-			}
+			var isPlayerSquad = this.checkPlayerControll(sq.getOwner());
 			if(isPlayerSquad && sq.isSelected2() && sq != _squad) {
 				selectedSquads.push(sq);
 			}
@@ -41285,14 +41078,7 @@ level_Level.prototype = $extend(level_LevelVisual.prototype,{
 		var iter = this.m_squads.getStorageIterator();
 		while(iter.hasNext()) {
 			sq = iter.next();
-			var isPlayerSquad = sq.getRace() == this.player().getRace();
-			////所有动作都加，是上面延续 Allow Westaria to draw arrows for Empire units
-			if(!isPlayerSquad && this.player().getRace() == battle_CombotantRace.Westaria && sq.getRace() == battle_CombotantRace.TheEmpire) {
-				isPlayerSquad = true;
-			}
-			if(this.player().getRace() == battle_CombotantRace.Westaria && sq.getRace() == battle_CombotantRace.Westaria) {
-				isPlayerSquad = false;
-			}
+			var isPlayerSquad = this.checkPlayerControll(sq.getOwner());
 			if(isPlayerSquad && sq.isSelected2() && sq != _squad) {
 				this.drawTargetArrow(_graphics,new base_Position(sq.icon().get_x(),sq.icon().get_y()),_aimPosition);
 			}
@@ -41438,14 +41224,7 @@ level_Level.prototype = $extend(level_LevelVisual.prototype,{
 			var iter = this.m_squads.getStorageIterator();
 			while(iter.hasNext()) {
 				sq = iter.next();
-				var isPlayerSquad = sq.getRace() == this.player().getRace();
-				//// Allow Westaria to draw paths for Empire units (for database override)
-				if(!isPlayerSquad && this.player().getRace() == battle_CombotantRace.Westaria && sq.getRace() == battle_CombotantRace.TheEmpire) {
-					isPlayerSquad = true;
-				}
-				if(this.player().getRace() == battle_CombotantRace.Westaria && sq.getRace() == battle_CombotantRace.Westaria) {
-					isPlayerSquad = false;
-				}
+				var isPlayerSquad = this.checkPlayerControll(sq.getOwner());
 				if(isPlayerSquad && sq.isSelected2() && sq != _squad) {
 					var pp = this.getPathSuperAdv(sq.getMainUnit().getPosition(),_target,3600);
 					pp = level_LevelVisual.normalizeDistanceInArray(pp,50);
@@ -41461,9 +41240,18 @@ level_Level.prototype = $extend(level_LevelVisual.prototype,{
 		return p;
 	}
 	,setUspellButtonView: function(_but) {
-		iriysoft_helper_Fwh.ButtonGotoAndStopByName(_but,"mcIconSet",this.getSpellInfo(3).id + 1);
+		iriysoft_helper_Fwh.ButtonGotoAndStopByName(_but,"mcIconSet",Hlp.spellIconFrame(this.getSpellInfo(3).id));
 	}
 	,getSpellInfo: function(_buttonID) {
+		//// 前 3 格必须以"玩家技能槽里真正装的那个法术"为准：
+		//// 槽序来自 getSpellInfoList（AI 施放优先级），帝国那条不是按 id 升序的，
+		//// 若用 raceID*4 的等差公式推，就会出现"按钮图标/提示是 A、放出来是 B"。
+		if(_buttonID >= 0 && _buttonID < 3) {
+			var slots = this.player().getSpells();
+			if(slots != null && slots[_buttonID] != null) {
+				return battle_spell_SpellData.getSpellInfo(slots[_buttonID].id);
+			}
+		}
 		return level_Level.getSpellInfoByRace(_buttonID,this.player().getRace());
 	}
 	,notifyClickMenuButton: function() {
@@ -41547,6 +41335,11 @@ level_LevelLand.prototype = $extend(iriysoft_core_templates_DisposableObject.pro
 	}
 	,customDispose: function() {
 		var llo;
+		if(this.customRoads) {
+			this.customRoads.layer.dispose();
+			for(var image of this.customRoads.images) image.dispose();
+			this.customRoads = null;
+		}
 		if(this.m_allObjectsMatrix != null) {
 			var _g = 0;
 			var _g1 = this.m_allObjectsMatrix.length;
@@ -41574,32 +41367,115 @@ level_LevelLand.prototype = $extend(iriysoft_core_templates_DisposableObject.pro
 	,getLocationData: function(_locationID) {
 		return this.m_def.locationData[_locationID];
 	}
+	,initCustomRoads: function(level,bases) {
+		// RoadTile1 is the straight strip in the existing four-frame terrain atlas.
+		// Center each frame independently: the crops have different sizes/anchors.
+		var clip = GameApp.vs_mgr_.createAnimation("RoadTile1");
+		var images = [];
+		for(var i = 0; i < 4; i++) {
+			var src = clip.getImage(i);
+			var w = src.BRx - src.TLx, h = src.BRy - src.TLy;
+			images.push(new iriysoft_graphic_atlas_IsfImageTT(src.textureID,src.tileIndex,w/2,h/2,w,h,false));
+		}
+		clip.dispose();
+		var layer = level.m_groundDrawSprite;
+		layer.touchable = false;
+		layer.set_name("customRoads");
+		this.customRoads = { layer:layer, images:images };
+		var roads = level.getRoads().getStorageIterator();
+		while(roads.hasNext()) {
+			var path = roads.next().wayPoints;
+			for(var k = 1; k < path.length; k++) {
+				var a = path[k-1], b = path[k];
+				// Pathfinding doubles Y. The ground layer uses screen coordinates.
+				var dx = b.x - a.x, dy = (b.y - a.y) / 2;
+				var length = Math.sqrt(dx*dx + dy*dy);
+				if(!Number.isFinite(length) || length <= 0) continue;
+				var count = Math.ceil(length / 36);
+				var angle = Math.atan2(dy,dx);
+				for(var j = 0; j < count; j++) {
+					var t = (j + 0.5) / count;
+					var x = a.x + dx*t, y = a.y/2 + dy*t;
+					var tile = new iriysoft_graphic_IsfBitmapNME(images[0]);
+					tile.set_x(x);
+					tile.set_y(y);
+					tile.set_rotation(angle);
+					tile.stripLength = length / count + 2;
+					// Cache the closest territory, never its current faction.
+					var best = Infinity;
+					for(var base of bases) {
+						var tx = base.pos.x - x, ty = base.pos.y/2 - y;
+						var dist = tx*tx + ty*ty;
+						if(dist < best) {
+							best = dist;
+							tile.terrainOwnerIndex = base.locationNum;
+						}
+					}
+					layer.addChild(tile);
+				}
+			}
+		}
+	}
+	,updateCustomRoads: function() {
+		var roads = this.customRoads;
+		for(var i = 0; i < roads.layer.get_numChildren(); i++) {
+			var tile = roads.layer.getChildAt(i);
+			var type = this.m_def.locationData[tile.terrainOwnerIndex];
+			var image = roads.images[this.terrainFrame(tile,type)-1];
+			tile.setImagePointer(image);
+			tile.set_scaleX(tile.stripLength / (image.BRx - image.TLx));
+			tile.set_scaleY(20 / (image.BRy - image.TLy));
+		}
+	}
 	,updateLandView: function() {
 		var mcLevel = this.m_groundImage;
 		if(mcLevel == null) {
 			mcLevel = Hlp.FromLevelsC(this.m_def.levelLandMovieClass);
 			this.m_groundImage = mcLevel;
+			if(this.customRoads) {
+				for(var r = 0; r < mcLevel.get_numChildren(); r++) {
+					var child = mcLevel.getChildAt(r);
+					if(/^mcRoads[0-9]+$/.test(child.get_name())) child.set_visible(false);
+				}
+			}
 		}
+		if(this.customRoads) this.updateCustomRoads();
 		var landID;
 		var _g = 0;
-		var _g1 = this.m_def.locationData.length;
+		var sources = this.m_def.terrainSources;
+		var _g1 = sources ? sources.length : this.m_def.locationData.length;
 		while(_g < _g1) {
 			var i = _g++;
 			landID = i;
-			this.updateLandObjectsView(mcLevel,landID,this.m_def.locationData[i]);
+			var source = sources ? sources[i] : i;
+			this.updateLandObjectsView(mcLevel,landID,this.m_def.locationData[source == null ? 0 : source]);
 		}
 	}
+	,terrainFrame: function(view,defaultType) {
+		var type = defaultType;
+		if(this.m_def.terrainBases) {
+			// Resolve the anchor once, before the map is attached to the stage.
+			// Later camera movement and resizing must not move a region boundary.
+			if(view.terrainOwnerIndex == null) {
+				var p = view.localToGlobal(new openfl_geom_Point());
+				var best = Infinity;
+				for(var base of this.m_def.terrainBases) {
+					var dx = base.pos.x - p.x;
+					var dy = base.pos.y / 2 - p.y;
+					var d = dx * dx + dy * dy;
+					if(d < best) {
+						best = d;
+						view.terrainOwnerIndex = base.locationNum;
+					}
+				}
+			}
+			type = this.m_def.locationData[view.terrainOwnerIndex];
+		}
+		// Building columns are Horde, Empire, Cult, Duchy. Ground swaps 2 and 4.
+		return type == 1 ? 4 : type == 3 ? 2 : type + 1;
+	}
 	,updateLandObjectsView: function(_mapContent,_landID,_typeID) {
-		var layerNames = ["mcArea","mcRoads"];
-		////改地貌
-		var frameOffset = 1;
-		if(_typeID == 1) {
-			frameOffset = 3;
-		}
-		else if (_typeID == 3) {
-			frameOffset = -1
-		}
-		var frame = _typeID + frameOffset;
+		var layerNames = this.customRoads ? ["mcArea"] : ["mcArea","mcRoads"];
 		var _g = 0;
 		var _g1 = layerNames.length;
 		while(_g < _g1) {
@@ -41614,7 +41490,7 @@ level_LevelLand.prototype = $extend(iriysoft_core_templates_DisposableObject.pro
 					continue;
 				}
 				var mv = child;
-				mv.gotoFrame(frame);
+				mv.gotoFrame(this.terrainFrame(mv,_typeID));
 				mv.stop();
 			}
 		}
@@ -41637,6 +41513,7 @@ level_LevelLand.prototype = $extend(iriysoft_core_templates_DisposableObject.pro
 					continue;
 				}
 				var mv1 = child1;
+				var frame = this.terrainFrame(mv1,_typeID);
 				var pnt = mv1.localToGlobal(null_pnt);
 				mv1.set_x(pnt.x);
 				mv1.set_y(pnt.y * 2);
@@ -41654,7 +41531,7 @@ level_LevelLand.prototype = $extend(iriysoft_core_templates_DisposableObject.pro
 		while(_g22 < locationObjects.length) {
 			var land = locationObjects[_g22];
 			++_g22;
-			land.ChangeViewFrame(frame);
+			land.ChangeViewFrame(this.terrainFrame(land.objectView(),_typeID));
 		}
 	}
 	,__class__: level_LevelLand
@@ -41811,12 +41688,25 @@ level_LevelParser.prototype = {
 		this.m_level = new level_Level(_def);
 		var levelLandClass = "Level" + _levelNum + "Class";
 		var levelMarkerClass = "Level" + _levelNum + "GraphMarkersClass";
+		this.markerLevelUID = _def.levelUID;
 		this.m_graphMarkers = Hlp.FromLevelsC(levelMarkerClass);
 		this.parse(this.m_graphMarkers);
 		var def = new level_LevelLandDef();
 		def.levelLandMovieClass = levelLandClass;
 		def.locationData = this.m_locationData;
+		def.terrainSources = this.m_graphMarkers.terrainSources;
+		// A custom layout can have more strongholds than the original land
+		// layers, or multiple layers referring to the same stronghold. Only
+		// subdivide the artwork when the original mapping omits a base.
+		if(def.terrainSources) {
+			var bases = [], keys = this.m_level.getKeyNodes().getStorageIterator();
+			while(keys.hasNext()) bases.push(this.m_level.getNodes().getObject(keys.next().nodeDescription));
+			if(bases.some(function(b) { return def.terrainSources.indexOf(b.locationNum) < 0; })) {
+				def.terrainBases = bases;
+			}
+		}
 		this.levelLand().initLevelLand(def);
+		if(def.terrainSources) this.levelLand().initCustomRoads(this.m_level,bases);
 		this.levelLand().updateLandView();
 		this.addAllObjects();
 		this.m_level.updateCombotantsBuildingStat();
@@ -41845,7 +41735,7 @@ level_LevelParser.prototype = {
 	}
 	,addNode: function(_marker) {
 		var pos = _marker.get_name().indexOf("_",0);
-		var locationNum = Std.parseInt(_marker.get_name().substring(1,pos - 2));
+		var locationNum = _marker.territory != null ? _marker.territory : Std.parseInt(_marker.get_name().substring(1,pos - 2));
 		var nodeId = _marker.get_name().substring(pos + 1,_marker.get_name().length);
 		haxe_Log.trace("Add Node:" + nodeId + " loc: " + locationNum,{ fileName : "src/level/LevelParser.hx", lineNumber : 101, className : "level.LevelParser", methodName : "addNode"});
 		var node = new level_NodeData(new level_NodeDescription());
@@ -41862,7 +41752,7 @@ level_LevelParser.prototype = {
 		while(locationNum > this.m_locationData.length) this.m_locationData.push(0);
 		var class_name = _marker.userData.ui_creator_class_name_;
 		if(level_FKeyNodeContentView.checkIsKeyNodeMarker(_marker)) {
-			var race = level_FKeyNodeContentView.getRaceByMarker(_marker);
+			var race = Hlp.markerRace(this.markerLevelUID,level_FKeyNodeContentView.getRaceByMarker(_marker));
 			this.m_locationData[locationNum] = battle_CombotantData.getLocationVeiwIndex(race);
 			this.m_level.setLocationRace(locationNum,battle_CombotantData.getCombotantRace(this.m_locationData[locationNum]));
 			var knd = new level_FKeyNodeContent(this.ref_resManager,node,this.m_level.seekCombotantByRace(race),level_FKeyNodeContentView.getKeyNodeTypeByMarker(_marker));
@@ -42379,17 +42269,15 @@ level_item_BannerHeal.prototype = $extend(level_item_AnimationEffect.prototype,{
 		var rad = this.m_def_stone.spellData.radius;
 		var pos = this.m_def_stone.spellData.position;
 		var power = this.m_def_stone.spellData.power | 0;
-		if (power == 14) {
-		var corruptionActive = this.m_def_stone.ref_player.bonuses.getBonus(49) > 0;
+		var corruptionActive = this.m_def_stone.spellData.id == battle_spell_SpellInfo.BANNER_OF_DESECRATION.id
+			&& this.m_def_stone.ref_player.bonuses.getBonus(49) > 0;
 		var corruptionDamage = 0.25;
 		while(iter.hasNext()) {
 			sqd = iter.next();
 			if(sqd.checkUnitAtRadius(pos,rad)) {
-				//// 得改一下要不然自己派的亡灵兵不被旗帜加血
-				if((sqd.getRace() == battle_CombotantRace.TheEmpire)) {
+				if(this.m_def_stone.ref_player.checkAllySquad(sqd)) {
 					sqd.repair(power);
-					////again race_hx_index to corrcpt green units
-				} else if(corruptionActive && !this.m_def_stone.ref_player.checkAllySquad(sqd) ||corruptionActive && race._hx_index==2) {
+				} else if(corruptionActive) {
 					var units = sqd.getUnits();
 					var u = units.iterator();
 					while(u.hasNext()) {
@@ -42403,18 +42291,6 @@ level_item_BannerHeal.prototype = $extend(level_item_AnimationEffect.prototype,{
 				}
 			}
 		}
-	}
-	///// fix for banner of healing: power == 10
-	else if (power == 10) {
-		while(iter.hasNext()) {
-			sqd = iter.next();
-			if(sqd.getRace() == battle_CombotantRace.Westaria) {
-				if(sqd.checkUnitAtRadius(pos,rad)) {
-					sqd.repair(power);
-				}
-			}
-		}
-	}
 	}
 	,__class__: level_item_BannerHeal
 });
@@ -61035,50 +60911,7 @@ lime_utils__$UInt8ClampedArray_UInt8ClampedArray_$Impl_$._clamp = function(_in) 
 };
 var metagame_CombotantBonuses = function() {
 	this.m_bonuses = [];
-	this.m_bonuses.push(0);
-	this.m_bonuses.push(0);
-	this.m_bonuses.push(0);
-	this.m_bonuses.push(0);
-	this.m_bonuses.push(0);
-	this.m_bonuses.push(0);
-	this.m_bonuses.push(0);
-	this.m_bonuses.push(0);
-	this.m_bonuses.push(0);
-	this.m_bonuses.push(0);
-	this.m_bonuses.push(0);
-	this.m_bonuses.push(0);
-	this.m_bonuses.push(0);
-	this.m_bonuses.push(0);
-	this.m_bonuses.push(0);
-	this.m_bonuses.push(0);
-	this.m_bonuses.push(0);
-	this.m_bonuses.push(0);
-	this.m_bonuses.push(0);
-	this.m_bonuses.push(0);
-	this.m_bonuses.push(0);
-	this.m_bonuses.push(0);
-	this.m_bonuses.push(0);
-	this.m_bonuses.push(0);
-	this.m_bonuses.push(0);
-	this.m_bonuses.push(0);
-	this.m_bonuses.push(0);
-	this.m_bonuses.push(0);
-	this.m_bonuses.push(0);
-	this.m_bonuses.push(0);
-	this.m_bonuses.push(0);
-	this.m_bonuses.push(0);
-	this.m_bonuses.push(0);
-	this.m_bonuses.push(0);
-	this.m_bonuses.push(0);
-	this.m_bonuses.push(0);
-	this.m_bonuses.push(0);
-	this.m_bonuses.push(0);
-	this.m_bonuses.push(0);
-	this.m_bonuses.push(0);
-	this.m_bonuses.push(0);
-	this.m_bonuses.push(0);
-	this.m_bonuses.push(0);
-	this.m_bonuses.push(0);
+	this.resetAllBonuses();
 };
 $hxClasses["metagame.CombotantBonuses"] = metagame_CombotantBonuses;
 metagame_CombotantBonuses.__name__ = "metagame.CombotantBonuses";
@@ -61095,7 +60928,7 @@ metagame_CombotantBonuses.prototype = {
 	}
 	,resetAllBonuses: function() {
 		var _g = 0;
-		while(_g < 44) {
+		while(_g < metagame_CombotantBonuses.BONUSES_COUNT) {
 			var i = _g++;
 			this.m_bonuses[i] = 0;
 		}
@@ -111697,12 +111530,7 @@ progress_CompanyProgress.prototype = $extend(base_BObject.prototype,{
 	,resetSkillSet: function() {
 		var _race = this.m_info.getRace();
 		var tmp;
-		// 绿旗(0)在初版里是瑞瓦迪斯帝国，用的是亡灵条令套（E_*）；
-		// 它的种族仍是西利亚(2)，所以这里按「公司」而不是种族取套。
-		if(this.m_info.id() == 0) {
-			tmp = new metagame_RaceEdicts(battle_CombotantRace.TheEmpire,[]);
-		} else {
-			switch(_race._hx_index) {
+		switch(_race._hx_index) {
 		case 2:
 			tmp = new metagame_RaceEdicts(battle_CombotantRace.Westaria,[[metagame_Edict.W_THE_LORDS_CHURCH,metagame_Edict.W_DUCAL_SOVEREIGNITY],[metagame_Edict.W_CALL_FOR_THE_CRUSADE,metagame_Edict.W_TOWN_GUILDS],[metagame_Edict.W_THE_ZEALOTS_ORDER,metagame_Edict.W_MECHANICS_RESEARCH],[metagame_Edict.W_HEROIC_EPOS,metagame_Edict.W_REGULAR_TOURNAMENTS],[metagame_Edict.W_LEGION]]);
 			break;
@@ -111715,7 +111543,6 @@ progress_CompanyProgress.prototype = $extend(base_BObject.prototype,{
 			default:
 				tmp = new metagame_RaceEdicts(_race,[]);
 			}
-		}
 		this.m_raceEdicts = tmp;
 		(js_Boot.__cast(this.m_raceEdicts.getEdicts()[0][0] , metagame_Edict)).setDefaultPoints(1);
 		this.m_raceEdicts.getEdicts()[0][0].reset();
@@ -112326,7 +112153,7 @@ ui_BadgesScr.prototype = $extend(GameScreen.prototype,{
 		this.left_ = iriysoft_helper_Fwh.ButtonInitByName(this.scr_,"button_ScrollLeft",$bind(this,this.OnLeft),this.gm_ctx_.gui_snd);
 		this.right_ = iriysoft_helper_Fwh.ButtonInitByName(this.scr_,"button_ScrollRight",$bind(this,this.OnRight),this.gm_ctx_.gui_snd);
 		var back = iriysoft_helper_Fwh.GetChildA(this.main_l_,["back_"]);
-		back.gotoFrame(this.gm_ctx_.profile.selectedCompany().info().number() + 1);
+		back.gotoFrame(this.gm_ctx_.profile.selectedCompany().info().number() % 3 + 1);
 		back.stop();
 		if(this.gm_ctx_.profile.selectedCompany().info().number() == 3) {
 			Hlp.ApplyEmpireChrome(this.scr_);
@@ -112503,6 +112330,7 @@ ui_BattleScr.prototype = $extend(GameScreen.prototype,{
 		this.main_l_ = iriysoft_helper_Fwh.GetChildC(ui_BattleScr.scr_,["center_lyt_"]);
 		ui_BattleScr.battle_c_ = iriysoft_helper_Fwh.GetChildC(this.main_l_,["battle_c_"]);
 		this.renderLayer.addChild(ui_BattleScr.scr_);
+		document.body.classList.add("tk-battle-screen");
 		iriysoft_helper_Fwh.ButtonInitByName(ui_BattleScr.scr_,"button_menu_",$bind(this,this.OnPause),this.gm_ctx_.gui_snd);
 		iriysoft_helper_Fwh.ButtonInitByName(ui_BattleScr.scr_,"button_help_",$bind(this,this.OnHelp),this.gm_ctx_.gui_snd);
 		ui_BattleScr.game_panel_c_ = iriysoft_helper_Fwh.GetChildC(this.main_l_,["game_panel_"]);
@@ -112543,6 +112371,7 @@ ui_BattleScr.prototype = $extend(GameScreen.prototype,{
 		this.move_layout_.addItem(ui_Uih.WrapLayoutItem(iriysoft_helper_Fwh.GetChildC(ui_BattleScr.scr_,["options_block_"]),layout_LayoutType.BOTTOM,layout_LayoutType.LEFT),true,true,false);
 	}
 	,customDispose: function() {
+		document.body.classList.remove("tk-battle-screen");
 		ui_BattleScr.scr_.dispose();
 		ui_BattleScr.scr_ = null;
 		if(this.tutorial_wnd_ != null) {
@@ -112568,10 +112397,25 @@ ui_BattleScr.prototype = $extend(GameScreen.prototype,{
 		this.updateBattleBlock(time_step);
 		GameScreen.prototype.processScreen.call(this,time_step);
 	}
+	,resize: function() { this.Resize(); }
 	,Resize: function() {
 		var resize_data = iriysoft_helper_Fwh.CalcResizeData();
 		if(this.move_layout_ != null) {
 			this.move_layout_.resize(resize_data.width,resize_data.height);
+		}
+		// On narrow windows the time and audio controls sit over the map.
+		// Reposition only the bars within that top strip, never the nodes.
+		if(this.m_gameBattle && this.barLayoutWidth !== resize_data.width) {
+			this.barLayoutWidth = resize_data.width;
+			var gutter = (resize_data.width - Global.kScrWidth) / 2;
+			var it = this.m_gameBattle.m_level.getKeyNodes().getStorageIterator();
+			while(it.hasNext()) {
+				var node = it.next();
+				if(node.m_healthBar.get_y() < 78) {
+					var x = node.panelCenter().x;
+					node.m_healthBar.set_x(Math.max(184 - gutter,Math.min(x,Global.kScrWidth - 201 + gutter)));
+				}
+			}
 		}
 	}
 	,m_signalMissionOver: null
@@ -112598,6 +112442,7 @@ ui_BattleScr.prototype = $extend(GameScreen.prototype,{
 		ui_BattleScr.battle_c_.addChildAt(this.m_gameBattle.image(),0);
 		this.tutorial_wnd_ = new ui_TutorialWnd(this.m_gameBattle,batDef.levelUID);
 		ui_BattleScr.game_panel_c_.addChild(this.tutorial_wnd_.image());
+		if(this.m_gameBattle.m_level.player().getRace() == battle_CombotantRace.TheEmpire) Hlp.ApplyEmpireChrome(this.tutorial_wnd_.image());
 	}
 	,disposeBattleBlock: function() {
 		if(this.m_gameBattle != null) {
@@ -112684,7 +112529,7 @@ ui_CongratsScr.prototype = $extend(GameScreen.prototype,{
 		iriysoft_helper_Fwh.ButtonInitByName(this.scr_,"button_another_",$bind(this,this.OnAnother),this.gm_ctx_.gui_snd,"另一个");
 		iriysoft_helper_Fwh.ButtonInitByName(this.scr_,"button_continue_",$bind(this,this.OnContinue),this.gm_ctx_.gui_snd,"继续");
 		var company_index = this.gm_ctx_.profile.selectedCompany().info().number();
-		iriysoft_helper_Fwh.ChildGotoAndStop(this.main_l_,["back_"],company_index + 1);
+		iriysoft_helper_Fwh.ChildGotoAndStop(this.main_l_,["back_"],company_index == 3 ? 1 : company_index + 1);
 		if(company_index == 3) {
 			Hlp.ApplyEmpireChrome(this.scr_);
 		}
@@ -112695,7 +112540,27 @@ ui_CongratsScr.prototype = $extend(GameScreen.prototype,{
 			++_g;
 			iriysoft_helper_Fwh.ChildSetVisible(this.main_l_,[n],false);
 		}
-		iriysoft_helper_Fwh.ChildSetVisible(this.main_l_,[ui_CongratsScr.kChilds[company_index]],true);
+		var group = iriysoft_helper_Fwh.GetChildC(this.main_l_,[ui_CongratsScr.kChilds[company_index == 3 ? 0 : company_index]]);
+		group.set_visible(true);
+		// The localized victory sheet replaced both green sprites with imperial art.
+		// Use the portrait and crest from the matching campaign screens.
+		if(company_index == 0 || company_index == 3) {
+			iriysoft_helper_Fwh.GetChildT(group,["instance169"]).set_text("你已经完成\r" + (company_index == 0 ? "西利亚公国" : "黑暗帝国") + "战役。");
+			function replaceArt(name,id,w,h,x,y,scale) {
+				var old = group.getChildByName(name);
+				var bmp = new iriysoft_graphic_IsfBitmapNME(new iriysoft_graphic_atlas_IsfImageTT(3,id,0,0,w,h,false));
+				bmp.set_scaleX(scale);
+				bmp.set_scaleY(scale);
+				bmp.set_x(x);
+				bmp.set_y(y);
+				group.removeChild(old);
+				old.dispose();
+				group.addChildAt(bmp,0);
+			}
+			replaceArt("instance165",company_index == 0 ? 139 : 901,163,180,923,100,2.05);
+			if(company_index == 0) replaceArt("instance167",172,289,350,561,102,1);
+			else replaceArt("instance167",175,132,142,559,114,2.2);
+		}
 		this.InitLayout();
 		this.Resize();
 		GameScreen.prototype.initAfterLoading.call(this);
@@ -112775,7 +112640,7 @@ ui_EdictsScr.prototype = $extend(GameScreen.prototype,{
 		iriysoft_helper_Fwh.ButtonInitByName(this.scr_,"button_done_",$bind(this,this.OnDone),this.gm_ctx_.gui_snd,"好的");
 		this.reset_b_ = iriysoft_helper_Fwh.ButtonInitByName(this.scr_,"button_reset_",$bind(this,this.OnReset),this.gm_ctx_.gui_snd,"重选");
 		var back = iriysoft_helper_Fwh.GetChildA(this.main_l_,["back_"]);
-		back.gotoFrame(this.gm_ctx_.profile.selectedCompany().info().number() + 1);
+		back.gotoFrame(this.gm_ctx_.profile.selectedCompany().info().number() % 3 + 1);
 		back.stop();
 		if(this.gm_ctx_.profile.selectedCompany().info().number() == 3) {
 			Hlp.ApplyEmpireChrome(this.scr_);
@@ -112829,7 +112694,7 @@ ui_EdictsScr.prototype = $extend(GameScreen.prototype,{
 		var spellHint = this.hint_layer_.getHintWindow(this.spell_hint_);
 		var race = this.gm_ctx_.profile.selectedCompany().info().getRace();
 		var bns = this.gm_ctx_.profile.selectedCompany().raceEdicts().createBonuses();
-		var spellInfo = level_Level.getSpellInfoByRace(spell_num,race);
+		var spellInfo = battle_CombotantData.getSpellInfoList(race)[spell_num];
 		var spell = new battle_spell_SpellData(spellInfo,bns);
 		hud_GamePanel.constructSpellHint(spell,spellHint);
 		this.hint_layer_.showHintAtObject(v,this.spell_hint_);
@@ -112864,6 +112729,27 @@ ui_EdictsScr.prototype = $extend(GameScreen.prototype,{
 		this.spells_cont.set_visible(true);
 		var race = this.gm_ctx_.profile.selectedCompany().info().getRace();
 		this.units_icons_ = [];
+		// Position the DLC unlocks by edict row. The original blue template
+		// parks the unused siege upgrade below the viewport.
+		var place = function(name,x,y) {
+			var child = this.spells_cont.getChildByName(name);
+			child.set_x(x);
+			child.set_y(y);
+		}.bind(this);
+		if(company.info().id() == 3) {
+			place("mcUnitIcon_1T1",447,313);
+			place("mcUnitIcon_3T1",316,416);
+			place("mcUnitIcon_4T1",316,313);
+			place("mcSpellIcon1",313,209);
+			place("mcSpellIcon2",354,209);
+		} else if(company.info().id() == 0) {
+			place("mcUnitIcon_0T2",316,522);
+		} else if(company.info().id() == 1) {
+			place("mcSpellIcon0",447,208.85);
+			place("mcSpellIcon1",316,417.85);
+		} else if(company.info().id() == 2) {
+			place("mcSpellIcon1",316,313.85);
+		}
 		var typeCount = battle_unit_CombatUnitData.getUnitTypesCount();
 		var techLevelCount = 3;
 		var _g1 = 0;
@@ -112879,12 +112765,12 @@ ui_EdictsScr.prototype = $extend(GameScreen.prototype,{
 				icon_c.touchGroup = true;
 				var icon = new ui_IconUi(icon_c);
 				var armyStat = battle_CombotantData.getArmyState(race,battle_unit_CombatUnitData.getUnitTypeByID(i),j + 1);
-				if(armyStat != null) {
+				if(armyStat != null && armyStat.techLevel == j + 1 && armyStat != battle_ArmyStat.AVATAR_T3_W) {
 					this.units_icons_[i].push(icon);
 					var mcColor = iriysoft_helper_Fwh.GetChildA(icon.normal,["mcColor"]);
 					mcColor.stop();
 					mcColor.gotoFrame(battle_squad_SquadIcon.getIconColorFrame(armyStat.side));
-					var iconClass = battle_squad_SquadIcon.getIcon(armyStat.unitType,armyStat.side,armyStat.techLevel);
+					var iconClass = battle_squad_SquadIcon.getIconNPC(armyStat.unitType,armyStat.side,armyStat.techLevel);
 					var mcIconClass = Hlp.FromBattleDataV(iconClass);
 					iriysoft_helper_Fwh.PlaceAfter(mcColor,mcIconClass);
 					var mcColor1 = iriysoft_helper_Fwh.GetChildA(icon.disabled,["mcColor"]);
@@ -112910,19 +112796,22 @@ ui_EdictsScr.prototype = $extend(GameScreen.prototype,{
 			var icon1 = new ui_IconUi(icon_c1);
 			this.spell_icons_.push(icon1);
 			var icSet = Hlp.FromScreensA("SpellIconSetClass");
-			icSet.gotoFrame(spellInfo.id + 1);
+			icSet.gotoFrame(Hlp.spellIconFrame(spellInfo.id));
 			icSet.stop();
 			icSet.set_x(-icSet.get_width() / 2);
 			icSet.set_y(-icSet.get_height() / 2);
 			var mcColor2 = iriysoft_helper_Fwh.GetChildA(icon1.normal,["mcIconSet"]);
+			mcColor2.set_visible(false);
 			iriysoft_helper_Fwh.PlaceAfter(mcColor2,icSet);
 			var icSet1 = Hlp.FromScreensA("SpellIconSetClass");
-			icSet1.gotoFrame(spellInfo.id + 1);
+			icSet1.gotoFrame(Hlp.spellIconFrame(spellInfo.id));
 			icSet1.stop();
 			icSet1.set_x(-icSet1.get_width() / 2);
 			icSet1.set_y(-icSet1.get_height() / 2);
 			var mcColor3 = iriysoft_helper_Fwh.GetChildA(icon1.disabled,["mcIconSet"]);
+			mcColor3.set_visible(false);
 			iriysoft_helper_Fwh.PlaceAfter(mcColor3,icSet1);
+			if(company.info().id() == 3) { Hlp.ApplyEmpireChrome(icSet); Hlp.ApplyEmpireChrome(icSet1); }
 			icon_c1.userData.spell_num__ = i1;
 			icon_c1.signalRollIn.addSlot($bind(this,this.OnSpellRollIn));
 			icon_c1.signalRollOut.addSlot($bind(this,this.OnRollOut));
@@ -113302,16 +113191,35 @@ ui_HelpScr.prototype = $extend(GameScreen.prototype,{
 		iriysoft_helper_Fwh.ChildSetVisible(this.main_l_,["spells_","green_"],false);
 		iriysoft_helper_Fwh.ChildSetVisible(this.main_l_,["spells_","red_"],false);
 		iriysoft_helper_Fwh.ChildSetVisible(this.main_l_,["spells_","blue_"],false);
-		switch(this.gm_ctx_.profile.selectedCompany().info().number()) {
-		case 0:
-			iriysoft_helper_Fwh.ChildSetVisible(this.main_l_,["spells_","green_"],true);
-			break;
-		case 1:
-			iriysoft_helper_Fwh.ChildSetVisible(this.main_l_,["spells_","red_"],true);
-			break;
-		case 2:
-			iriysoft_helper_Fwh.ChildSetVisible(this.main_l_,["spells_","blue_"],true);
-			break;
+		// Cards run from the ultimate at the top to the first HUD slot below.
+		var net = window.TakeoverNet;
+		var race = net && net.active && net.level ? net.level.player().getRace() : this.gm_ctx_.profile.selectedCompany().info().getRace();
+		var group = [null,"green_","green_","red_","blue_"][race._hx_index];
+		var cards = iriysoft_helper_Fwh.GetChildC(this.main_l_,["spells_",group]);
+		cards.set_visible(true);
+		for(var i=0;i<4;i++) {
+			var card = cards.getChildAt(i);
+			var info = level_Level.getSpellInfoByRace(3-i,race);
+			var oldIcon = card.getChildByName("SpellIconSetClass");
+			oldIcon.set_visible(false);
+			var icon = Hlp.FromScreensA("SpellIconSetClass");
+			icon.gotoFrame(Hlp.spellIconFrame(info.id));
+			icon.stop();
+			icon.set_x(oldIcon.get_x());
+			icon.set_y(oldIcon.get_y());
+			icon.set_scaleX(oldIcon.get_scaleX());
+			icon.set_scaleY(oldIcon.get_scaleY());
+			card.addChild(icon);
+			if(race == battle_CombotantRace.TheEmpire) Hlp.ApplyEmpireChrome(icon);
+			card.getChildAt(4).set_text(info.name);
+			card.getChildAt(5).set_text(["法术","旗帜","终极法术"][info.type]);
+			var hint = card.getChildAt(6);
+			hint.set_y(59);
+			hint.set_width(253);
+			hint.set_height(40);
+			hint.get_textFormat().size = 11;
+			hint.set_textFormat(hint.get_textFormat());
+			hint.set_text(info.hint);
 		}
 		this.InitLayout();
 		this.Resize();
@@ -113468,12 +113376,25 @@ var ui_MapScr = function(game_context) {
 	//// 1 红 2黑 3蓝 4 绿
 	this.blue_territory_colors_ = [[3,2,2,2,4,1,2,1,2,2,1,1,2,1,1,1,1,1],[3,2,2,2,4,1,3,1,2,2,2,1,2,1,1,1,1,1],[3,2,2,4,3,1,3,1,2,2,2,1,2,1,1,1,1,1],[3,2,2,3,3,4,3,1,2,2,2,1,2,1,1,1,1,1],[3,2,2,3,3,3,3,2,2,2,2,2,2,1,1,2,1,1],[3,2,2,3,3,3,3,3,2,2,1,1,2,1,1,1,1,1],[3,2,2,3,3,3,3,3,2,2,1,3,2,2,2,1,1,1],[3,2,2,3,3,3,3,3,2,2,1,3,2,2,2,2,3,1],[3,2,2,3,3,3,3,3,2,2,3,3,2,2,2,2,3,1],[3,3,3,3,3,3,3,3,3,3,3,3,3,4,3,3,3,3],[3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3]];
 	this.red_territory_colors_ = [[3,2,2,2,3,2,3,3,2,2,2,3,2,2,4,4,4,1],[3,2,2,2,3,2,3,3,2,2,2,4,2,2,1,4,4,1],[3,2,2,2,3,4,3,3,2,2,2,4,2,1,1,4,4,1],[3,2,2,2,3,2,3,3,2,2,2,3,2,1,1,1,2,1],[3,2,2,2,3,4,3,3,2,2,2,3,2,1,1,1,1,1],[3,2,2,2,3,4,3,3,2,2,2,1,2,1,1,1,1,1],[3,2,2,2,3,2,2,1,2,2,2,1,2,1,1,1,1,1],[3,2,2,2,3,1,3,1,2,2,4,1,2,1,1,1,1,1],[3,2,2,3,3,1,3,1,2,3,1,1,2,1,1,1,1,1],[2,2,2,2,2,1,2,1,1,1,1,1,1,1,1,1,1,1],[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]];
-	this.green_territory_colors_ = [[3,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,1],[3,1,4,4,4,4,3,4,2,4,4,4,2,1,1,4,4,1],[3,2,4,4,3,4,3,4,2,4,4,4,2,1,1,4,4,1],[3,2,2,3,3,4,3,4,2,4,4,4,2,4,1,4,4,1],[3,2,2,2,3,4,3,4,2,3,4,4,2,1,1,4,4,1],[3,2,2,2,3,4,3,4,2,2,4,3,2,1,1,4,4,1],[3,2,2,2,3,4,3,4,2,2,4,3,2,2,1,4,4,1],[3,2,2,2,3,2,3,3,2,2,4,3,2,2,4,4,4,1],[3,2,2,2,3,2,3,3,2,2,2,3,2,2,1,1,1,1],[3,2,2,2,3,2,3,3,2,2,2,3,2,2,2,3,3,2],[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2]];
-	// 帝国领土矩阵：地形/装饰动画帧序 1沙(红)2岩(黑)3雪(蓝)4草(绿)，
-	// 原版预留的黑色荒原主题（帧2）从未启用。帝国玩家领地 4绿→2黑，
-	// 敌方部落(1红)/教会(3蓝)领地保留，装饰动画随帧自动切换主题。
+	// The first nine states follow the original campaign. The last two
+	// describe the additional missions in the four-faction edition.
+	this.green_territory_colors_ = [
+		[3,2,4,4,4,4,4,4,4,4,4,4,2,2,4,4,4,1],
+		[3,1,4,4,4,4,3,4,2,4,4,4,2,1,1,4,4,1],
+		[3,2,4,4,3,4,3,4,2,4,4,4,2,1,1,4,4,1],
+		[3,2,2,3,3,4,3,4,2,4,4,4,2,4,1,4,4,1],
+		[3,2,2,2,3,4,3,4,2,3,4,4,2,1,1,4,4,1],
+		[3,2,2,2,3,4,3,4,2,2,4,3,2,1,1,4,4,1],
+		[3,2,2,2,3,4,3,4,2,2,4,3,2,2,1,4,4,1],
+		[3,2,2,2,3,2,3,3,2,2,4,3,2,2,4,4,4,1],
+		[3,2,2,2,3,2,3,3,2,2,2,3,2,2,4,4,4,1],
+		[3,2,2,2,3,2,3,3,2,2,2,3,2,2,2,3,3,2],
+		[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2]
+	];
+	// Each territory already contains all four terrain and decoration frames:
+	// 1 Horde, 2 Duchy, 3 Cult, 4 Empire. DLC 401320a shares the same barren art for frames 2 and 4.
 	this.empire_territory_colors_ = this.green_territory_colors_.map(function(row) {
-		return row.map(function(c) { return c == 4 ? 2 : c; });
+		return row.map(function(c) { return c == 2 ? 4 : c; });
 	});
 	GameScreen.call(this,game_context.vs_mgr,[]);
 	this.gm_ctx_ = game_context;
@@ -113498,7 +113419,7 @@ ui_MapScr.prototype = $extend(GameScreen.prototype,{
 		scenario2.set_visible(false);
 		scenario2.SetTextRoot();
 		this.InitLayout();
-		switch(this.gm_ctx_.company_id) {
+		switch(this.gm_ctx_.profile.selectedCompany().info().number()) {
 		case 0:
 		case 3:
 			// 帝国(3)复用公国(0)的地图美术（素材限制）
@@ -113516,15 +113437,15 @@ ui_MapScr.prototype = $extend(GameScreen.prototype,{
 			iriysoft_helper_Fwh.GetChildT(this.main_l_,[this.campaignScenarioName(),"txtCampaignName"]).set_text(this.campaignTitle());
 		} catch(e) {
 		}
-		this.ApplyMapCrest();
+		// The native scenario has crest 438. DLC skinning replaces it at render time.
 		this.InitTerrirtories();
 		iriysoft_helper_Fwh.ButtonInitByName(this.scr_,"button_edicts_",$bind(this,this.OnEdicts),this.gm_ctx_.gui_snd,"条令");
 		iriysoft_helper_Fwh.ButtonInitByName(this.scr_,"button_back_",$bind(this,this.OnBack),this.gm_ctx_.gui_snd,"退出");
 		var back = iriysoft_helper_Fwh.GetChildA(this.main_l_,["back_"]);
-		back.gotoFrame(this.gm_ctx_.profile.selectedCompany().info().number() + 1);
+		back.gotoFrame(this.gm_ctx_.profile.selectedCompany().info().number() % 3 + 1);
 		back.stop();
 		if(this.gm_ctx_.profile.selectedCompany().info().number() == 3) {
-			Hlp.ApplyEmpireChrome(this.scr_);
+			Hlp.ApplyEmpireChrome(this.scr_,true);
 		}
 		back.touchable = true;
 		back.signalTouch.addSlot($bind(this,this.OnBackTouch));
@@ -113571,210 +113492,35 @@ ui_MapScr.prototype = $extend(GameScreen.prototype,{
 	,DestroyPanel: function() {
 		iriysoft_helper_Fwh.RemoveFromParent(this.level_info_panel_);
 	}
-	,ApplyEmpirePanelBust: function(panel) {
-		// 帝国的关卡面板：面板皮肤第 1 帧的人物位是公国骑士（图集已恢复原版），
-		// 这里在同一个位置覆盖皇帝半身像（图集新增帧 901，与 tile 139 同尺寸同锚点）。
-		var findNode = null;
-		findNode = function(o,name) {
-			var n = o.get_numChildren != null ? o.get_numChildren() : 0;
-			var _g = 0;
-			while(_g < n) {
-				var i = _g++;
-				var c = o.getChildAt(i);
-				if(c.get_name != null && c.get_name() == name) {
-					return c;
-				}
-				if(c.get_numChildren != null) {
-					var r = findNode(c,name);
-					if(r != null) {
-						return r;
-					}
-				}
-			}
-			return null;
-		};
-		var mcColor = findNode(panel,"mcColor");
-		if(mcColor == null) {
-			return;
-		}
-		var findBust = null;
-		findBust = function(o) {
-			var n = o.get_numChildren != null ? o.get_numChildren() : 0;
-			var _g = 0;
-			while(_g < n) {
-				var i = _g++;
-				var c = o.getChildAt(i);
-				if(c.getTileInfo != null) {
-					var t = c.getTileInfo();
-					if(t != null && String(t.tileIndex) == "139") {
-						return c;
-					}
-				}
-				if(c.get_numChildren != null) {
-					var r = findBust(c);
-					if(r != null) {
-						return r;
-					}
-				}
-			}
-			return null;
-		};
-		// 可能有多处引用 tile 139（圆形节点 + 站立人物位），全部覆盖
-		var overlays = [];
-		var collect = function(o) {
-			var n = o.get_numChildren != null ? o.get_numChildren() : 0;
-			var _g = 0;
-			while(_g < n) {
-				var i = _g++;
-				var c = o.getChildAt(i);
-				if(c.getTileInfo != null) {
-					var t = c.getTileInfo();
-					if(t != null && String(t.tileIndex) == "139") {
-						overlays.push(c);
-					}
-				}
-				if(c.get_numChildren != null) {
-					collect(c);
-				}
-			}
-		};
-		collect(mcColor);
-		if(overlays.length == 0) {
-			return;
-		}
-		var _g1 = 0;
-		while(_g1 < overlays.length) {
-			var bust = overlays[_g1++];
-			var srcTile = bust.getTileInfo();
-			var clone = Object.create(Object.getPrototypeOf(srcTile));
-			var keys = Object.keys(srcTile);
-			var _g2 = 0;
-			while(_g2 < keys.length) {
-				var k = keys[_g2++];
-				clone[k] = srcTile[k];
-			}
-			clone.tileIndex = "901";
-			var bmp = new iriysoft_graphic_IsfBitmapNME(clone);
-			bmp.set_x(bust.get_x());
-			bmp.set_y(bust.get_y());
-			if(bust.get_scaleX != null) {
-				bmp.set_scaleX(bust.get_scaleX());
-				bmp.set_scaleY(bust.get_scaleY());
-			}
-			var parent = bust.get_parent != null ? bust.get_parent() : bust.parent;
-			if(parent == null) {
-				continue;
-			}
-			parent.addChild(bmp);
-		}
+	,SetMapCrest: function(name,race) {
+		var crest = iriysoft_helper_Fwh.ChildGotoAndStop(this.cur_level_info_panel_,[name],data_CompanyInfo.getCrestFrameNum(race));
+		// Original CrestSet frames include the scale for the full-size shield.
+		crest.stop();
 	}
-	,ApplyMapCrest: function() {
-		// 地图左上角的战役徽章：原版美术（tile 438 银色骷髅徽，132x142，节点缩放 0.35
-		// 即约 46x50）三个战役共用一个符号源，这里按阵营换成各自的纹章——
-		// 公国=半尺寸绿盾(帧903, 145x175)、帝国=半尺寸黑钟(帧902, 145x175)；
-		// 部落/教会的地图用的是自己符号(CrestDzhaskaria/CrestBlizzarddale)，不动。
-		// 注意不能用整尺寸的 tile172(289x350)：0.35 缩放下会显示成 101x122，
-		// 比原版大一倍多，会压住战役标题。
-		var race = this.gm_ctx_.profile.selectedCompany().info().getRace()._hx_index;
-		if(race == 3 || race == 4) {
-			return;
+	,LayoutPanelArt: function(panel,side) {
+		// Fit the existing portrait into the end cap, outside the mission text.
+		// The two border variants mirror the same underlying artwork.
+		var color = iriysoft_helper_Fwh.GetChildA(panel,["mcColor"]);
+		var frame = color.get_currentFrame() - 1;
+		color.updateColFrames(frame);
+		color.m_frameColIndex = frame;
+		var border = side.indexOf("border") >= 0;
+		for(var i=0;i<color.getLayersCount(frame);i++) {
+			var layer = color.animTargets[i];
+			var t = layer.getTileInfo();
+			if(!t || t.textureID !== 3 || [139,152,163,901].indexOf(+t.tileIndex) < 0) continue;
+			var scale = Math.min(82/(t.BRx-t.TLx),116/(t.BRy-t.TLy));
+			var m = layer.m_matrix;
+			m.a = m.a < 0 ? -scale : scale;
+			m.d = scale;
+			m.tx = (border ? -442 : 252) + m.a * (t.TLx + t.BRx)/2;
+			m.ty = scale * (t.TLy + t.BRy)/2;
 		}
-		var group = this.main_l_.getChildByName(this.campaignScenarioName());
-		if(group == null) {
-			return;
-		}
-		var found = null;
-		var walk = null;
-		walk = function(o,d) {
-			if(found != null || d > 6 || o == null) {
-				return;
-			}
-			var n = o.get_numChildren != null ? o.get_numChildren() : 0;
-			var _g = 0;
-			while(_g < n) {
-				var i = _g++;
-				var c = o.getChildAt(i);
-				if(c == null) {
-					continue;
-				}
-				if(c.__class__ != null && c.__class__.__name__ === "iriysoft.graphic.IsfRasterAnimationNME" && c.animTarget != null) {
-					var t = null;
-					try {
-						t = c.animTarget.getTileInfo != null ? c.animTarget.getTileInfo() : null;
-					} catch(e) {
-					}
-					if(t != null && String(t.tileIndex) == "438") {
-						found = c;
-						return;
-					}
-				}
-				if(c.get_numChildren != null) {
-					walk(c,d + 1);
-				}
-			}
-		};
-		walk(group,0);
-		if(found == null) {
-			return;
-		}
-		var srcTile = found.animTarget.getTileInfo();
-		var clone = Object.create(Object.getPrototypeOf(srcTile));
-		var keys = Object.keys(srcTile);
-		var _g1 = 0;
-		while(_g1 < keys.length) {
-			var k = keys[_g1++];
-			clone[k] = srcTile[k];
-		}
-		// 绿旗(0)=初版瑞瓦迪斯帝国，地图徽章也用黑钟；只有帝国(race 1)/绿旗走黑钟
-		var imperialCrest = (race == 1) || (this.gm_ctx_.company_id == 0);
-		clone.tileIndex = imperialCrest ? "902" : "903";
-		found.animTarget.setImagePointer(clone);
-	}
-	,ApplyEmpireCrestBell: function(panel,path) {
-		// 帝国纹章（黑钟）在图集帧 902（半尺寸）。CrestSet 第 4 帧显示的是公国绿盾(tile172)，
-		// 这里在其位图上叠一层黑钟，利用同一目标矩形自动放大 2 倍。
-		var anim = iriysoft_helper_Fwh.ChildGotoAndStop(panel,path,4);
-		if(anim == null) {
-			return;
-		}
-		var src = null;
-		var n = anim.get_numChildren != null ? anim.get_numChildren() : 0;
-		var _g = 0;
-		while(_g < n) {
-			var i = _g++;
-			var c = anim.getChildAt(i);
-			if(c != null && c.getTileInfo != null) {
-				var t = c.getTileInfo();
-				if(t != null && String(t.tileIndex) == "172") {
-					src = c;
-					break;
-				}
-			}
-		}
-		if(src == null) {
-			return;
-		}
-		var srcTile = src.getTileInfo();
-		var clone = Object.create(Object.getPrototypeOf(srcTile));
-		var keys = Object.keys(srcTile);
-		var _g1 = 0;
-		while(_g1 < keys.length) {
-			var k = keys[_g1++];
-			clone[k] = srcTile[k];
-		}
-		clone.tileIndex = "902";
-		var bmp = new iriysoft_graphic_IsfBitmapNME(clone);
-		bmp.set_x(src.get_x());
-		bmp.set_y(src.get_y());
-		if(src.get_scaleX != null) {
-			bmp.set_scaleX(src.get_scaleX());
-			bmp.set_scaleY(src.get_scaleY());
-		}
-		var parent = src.get_parent != null ? src.get_parent() : src.parent;
-		if(parent == null) {
-			return;
-		}
-		parent.addChild(bmp);
+		var text = iriysoft_helper_Fwh.GetChildT(panel,["mcInfo","txtInfo"]);
+		text.set_width(178);
+		text.set_x({left_border_:12,right_border_:90,left_:56,right_:52}[side]);
+		text.get_textFormat().size = 13;
+		text.set_textFormat(text.get_textFormat());
 	}
 	,CreateInfoPanel: function(_posX,_posY,_levelNum) {
 		this.DestroyPanel();
@@ -113784,7 +113530,7 @@ ui_MapScr.prototype = $extend(GameScreen.prototype,{
 		var panel_name = null;
 		if(this.level_info_panel_.get_x() < 700) {
 			panel_name = "left_border_";
-		} else if(this.level_info_panel_.get_x() < 860) {
+		} else if(this.level_info_panel_.get_x() < 900) {
 			panel_name = "left_";
 		} else if(this.level_info_panel_.get_x() < 1050) {
 			panel_name = "right_";
@@ -113805,47 +113551,27 @@ ui_MapScr.prototype = $extend(GameScreen.prototype,{
 		}
 		var selCompanyInfo = this.gm_ctx_.profile.selectedCompany().info();
 		var isEmpireRace = selCompanyInfo.getRace()._hx_index == 1;
-		// 面板皮肤 WinLevelPanelRight 只有 3 帧(1公国/2部落/3教会)；帝国用第 1 帧 + 皇帝半身像(帧901)覆盖
+		// The first frame holds the duchy portrait. The DLC reuses its layout.
 		var colorFrame = isEmpireRace ? 1 : selCompanyInfo.number() + 1;
 		iriysoft_helper_Fwh.ChildGotoAndStop(this.cur_level_info_panel_,["mcColor"],colorFrame);
 		// ring 有 4 帧，第 4 帧是帝国的
 		iriysoft_helper_Fwh.ChildGotoAndStop(this.cur_level_info_panel_,["mcRing"],isEmpireRace ? 4 : colorFrame);
-		if(isEmpireRace) {
-			this.ApplyEmpirePanelBust(this.cur_level_info_panel_);
-		}
+		if(isEmpireRace) Hlp.ApplyEmpireChrome(this.cur_level_info_panel_);
+		this.LayoutPanelArt(this.cur_level_info_panel_,panel_name);
 		iriysoft_helper_Fwh.GetChildT(this.cur_level_info_panel_,["mcReward","txtReward"]).set_text(Std.string(this.gm_ctx_.profile.getReward(lvlInfo)));
 		iriysoft_helper_Fwh.GetChildT(this.cur_level_info_panel_,["mcLevelCaption"]).set_text(lvlInfo.getMissionCaption());
 		iriysoft_helper_Fwh.GetChildT(this.cur_level_info_panel_,["mcInfo","txtInfo"]).set_text(lvlInfo.getMissionText());
-		// mcPlayerCrest 是 CrestSet 纹章符号，按玩家种族映射到正确帧（否则公国显示成部落/帝国纹章）
-		var playerRace = this.gm_ctx_.profile.selectedCompany().info().getRace();
-		iriysoft_helper_Fwh.ChildGotoAndStop(this.cur_level_info_panel_,["mcPlayerCrest"],data_CompanyInfo.getCrestFrameNum(playerRace));
-		if(playerRace._hx_index == 1 || this.gm_ctx_.company_id == 0) {
-			this.ApplyEmpireCrestBell(this.cur_level_info_panel_,["mcPlayerCrest"]);
-		}
+		var playerRace = selCompanyInfo.getRace();
+		this.SetMapCrest("mcPlayerCrest",playerRace);
 		var enemyPlayers = lvlInfo.createEnemyPlayers();
-		iriysoft_helper_Fwh.ChildGotoAndStop(this.cur_level_info_panel_,["mcEnemyCrest1"],data_CompanyInfo.getCrestFrameNum(enemyPlayers[0].getRace()));
-		if(enemyPlayers[0].getRace()._hx_index == 1) {
-			this.ApplyEmpireCrestBell(this.cur_level_info_panel_,["mcEnemyCrest1"]);
-		}
-		if(enemyPlayers.length > 1) {
-			iriysoft_helper_Fwh.ChildGotoAndStop(this.cur_level_info_panel_,["mcEnemyCrest2"],data_CompanyInfo.getCrestFrameNum(enemyPlayers[1].getRace()));
-			if(enemyPlayers[1].getRace()._hx_index == 1) {
-				this.ApplyEmpireCrestBell(this.cur_level_info_panel_,["mcEnemyCrest2"]);
-			}
-			iriysoft_helper_Fwh.GetChildV(this.cur_level_info_panel_,["mcEnemyCrest2"]).set_visible(true);
-		} else {
-			iriysoft_helper_Fwh.GetChildV(this.cur_level_info_panel_,["mcEnemyCrest2"]).set_visible(false);
-		}
-		if(enemyPlayers.length > 2) {
-			iriysoft_helper_Fwh.ChildGotoAndStop(this.cur_level_info_panel_,["mcEnemyCrest3"],data_CompanyInfo.getCrestFrameNum(enemyPlayers[2].getRace()));
-			if(enemyPlayers[2].getRace()._hx_index == 1) {
-				this.ApplyEmpireCrestBell(this.cur_level_info_panel_,["mcEnemyCrest3"]);
-			}
-			iriysoft_helper_Fwh.GetChildV(this.cur_level_info_panel_,["mcEnemyCrest3"]).set_visible(true);
-		} else {
-			iriysoft_helper_Fwh.GetChildV(this.cur_level_info_panel_,["mcEnemyCrest3"]).set_visible(false);
+		for(var e=0;e<3;e++) {
+			var name = "mcEnemyCrest" + (e+1);
+			var visible = e < enemyPlayers.length;
+			iriysoft_helper_Fwh.GetChildV(this.cur_level_info_panel_,[name]).set_visible(visible);
+			if(visible) this.SetMapCrest(name,enemyPlayers[e].getRace());
 		}
 		var btn = iriysoft_helper_Fwh.GetChildB(this.cur_level_info_panel_,["button_ToBattle"]);
+		btn.set_y(_posY >= 373 ? -82 : 81.95);
 		btn.userData._level_num = _levelNum;
 		btn.activate_sg().disconnectAll();
 		iriysoft_helper_Fwh.ButtonInit(btn,$bind(this,this.OnBattle),this.gm_ctx_.gui_snd,"开始战斗");
@@ -113857,7 +113583,7 @@ ui_MapScr.prototype = $extend(GameScreen.prototype,{
 	,campaignScenarioName: function() {
 		// 阵营 -> 地图场景名。四阵营对称：公国/部落/教会各有独立地图，
 		// 帝国(3)复用公国(0)的地图美术（素材限制，见 docs 8.x）。
-		switch(this.gm_ctx_.company_id) {
+		switch(this.gm_ctx_.profile.selectedCompany().info().number()) {
 		case 0: return "map_scenario_green_";
 		case 1: return "map_scenario_red_";
 		case 2: return "map_scenario_blue_";
@@ -113867,33 +113593,29 @@ ui_MapScr.prototype = $extend(GameScreen.prototype,{
 	}
 	,campaignTitle: function() {
 		// 阵营 -> 战役标题。帝国(3)复用公国地图，但标题是自己的。
-		switch(this.gm_ctx_.company_id) {
-		case 0: return "瑞瓦迪斯战役";
+		switch(this.gm_ctx_.profile.selectedCompany().info().number()) {
+		case 0: return "西利亚公国战役";
 		case 1: return "卡瑞米森战役";
 		case 2: return "艾斯得雷战役";
 		case 3: return "黑暗帝国战役";
 		}
-		return "瑞瓦迪斯战役";
+		return "西利亚公国战役";
 	}
 	,InitTerrirtories: function() {
-		var territory = null;
-		switch(this.gm_ctx_.company_id) {
-		case 0:
-			territory = this.green_territory_colors_;
-			break;
-		case 3:
-			// 帝国：原版预留的黑色荒原主题（每个地形/装饰动画的帧2）
-			territory = this.empire_territory_colors_;
-			break;
-		case 1:
-			territory = this.red_territory_colors_;
-			break;
-		case 2:
-			territory = this.blue_territory_colors_;
-			break;
+		var company = this.gm_ctx_.profile.selectedCompany();
+		var id = company.info().number();
+		var territory = [this.green_territory_colors_,this.red_territory_colors_,this.blue_territory_colors_,this.empire_territory_colors_][id];
+		var territories = territory[company.getCompletedCount()];
+		if(id == 0 || id == 3) {
+			// A legacy save can have completed missions beyond a gap. Keep each
+			// captured region in its owner's colors without changing the save.
+			territories = territories.slice();
+			var regions = [8,1,2,3,9,13,5,10,14,15];
+			for(var level = 0;level < regions.length;level++) {
+				var progress = company.levels()[level];
+				if(progress && progress.completeStatus > 0) territories[regions[level]] = id == 0 ? 2 : 4;
+			}
 		}
-		var add = this.gm_ctx_.profile.selectedCompany().isLastLevelComplete() ? 0 : 1;
-		var territories = territory[this.gm_ctx_.profile.selectedCompany().getAvailableLevelCount() - add];
 		var _g1 = 0;
 		var _g2 = territories.length;
 		while(_g1 < _g2) {
@@ -114086,7 +113808,7 @@ ui_MissionOverScr.prototype = $extend(GameScreen.prototype,{
 		this.renderLayer.addChild(this.scr_);
 		this.main_l_.SetTextRoot();
 		var company_index = this.gm_ctx_.profile.selectedCompany().info().number();
-		iriysoft_helper_Fwh.ChildGotoAndStop(this.main_l_,["back_"],company_index + 1);
+		iriysoft_helper_Fwh.ChildGotoAndStop(this.main_l_,["back_"],company_index == 3 ? 1 : company_index + 1);
 		if(company_index == 3) {
 			Hlp.ApplyEmpireChrome(this.scr_);
 		}
@@ -114397,10 +114119,8 @@ ui_StartScr.prototype = $extend(GameScreen.prototype,{
 		return this.map_scr_sg_;
 	}
 	,InitRankBlock: function(cont,company_id) {
-		// 旗帜的「悬停态」美术比常态大一圈，鼠标停在旗上时命中判定会反复进出，
-		// 导致按钮在 up/over 之间来回切换——整面旗不停放大缩小，就是用户看到的闪屏。
-		// 这里直接关掉悬停态：状态永远停在 up，画面稳定，点击/音效不受影响。
-		cont.set_disable_over(true);
+		// All states now share one hit rectangle and the same face origin.
+		cont.set_disable_over(Global.get_touch());
 		var cmpng = this.gm_ctx_.profile.getCompany(company_id);
 		var completed = cmpng.getCompletedCount();
 		var total = cmpng.getTotalLevelCount();
@@ -114431,6 +114151,33 @@ ui_StartScr.prototype = $extend(GameScreen.prototype,{
 		if(extra != null) {
 			extra(btn);
 		}
+		// Some exported faces contain a second copy of the parent offset.
+		// Match by text because down swaps the order of the title and number.
+		var up = btn.up_view_;
+		var fields = new Map();
+		for(var i=0;i<up.get_numChildren();i++) {
+			var label = up.getChildAt(i);
+			if(label.get_text) fields.set(label.get_text(),label);
+		}
+		[up,btn.over_view_,btn.down_view_,btn.disable_view_].forEach(function(face) {
+			face.set_x(up.get_x());
+			face.set_y(up.get_y());
+			for(var i=0;i<face.get_numChildren();i++) {
+				var text = face.getChildAt(i);
+				if(!text.get_text || !fields.has(text.get_text())) continue;
+				var src = fields.get(text.get_text());
+				text.set_x(src.get_x());
+				text.set_y(src.get_y());
+				text.set_width(src.get_width());
+				text.set_height(src.get_height());
+				if(text.get_textFormat().size >= 25) {
+					text.set_alpha(1);
+					text.get_textFormat().color = [0x21421A,0x581A0B,0x103851,0xEBC5FF][company_id];
+					text.set_textFormat(text.get_textFormat());
+				}
+			}
+		});
+		btn.set_hitRect(up.getChildAt(0).getBounds(btn).clone());
 	}
 	,ApplyEmpireBanner: function(btn) {
 		// 帝国用自己的旗帜符号：图集里新增的帧 900（黑旗），锚点与公国旗一致。
@@ -114458,47 +114205,12 @@ ui_StartScr.prototype = $extend(GameScreen.prototype,{
 			if(anim == null) {
 				continue;
 			}
-			// 帧 900 是 159x308 的缩小版（图集宽度压在 2048 以内），放大 1.415 倍显示成 225x436
-			var tile = new iriysoft_graphic_atlas_IsfImageTT(3,900,80,146,159,308,false);
+			var tile = new iriysoft_graphic_atlas_IsfImageTT(3,900,113,207,225,436,false);
 			var bmp = new iriysoft_graphic_IsfBitmapNME(tile);
-			bmp.set_scaleX(1.4150943396226414);
-			bmp.set_scaleY(1.4150943396226414);
 			bmp.set_x(anim.get_x());
 			bmp.set_y(anim.get_y());
 			face.removeChild(anim);
 			face.addChildAt(bmp,idx);
-		}
-	}
-	,m_lastPickAt_: null
-	,OnChooseTapAt: function(sx,sy) {
-		// 兜底：旗帜按钮的命中区域只覆盖上半部分，下半点不到。
-		// 这里按坐标判断落在哪面旗上，直接走对应的 OnStartXxx。
-		if(this.choose_ == null || !this.choose_.get_visible()) {
-			return;
-		}
-		var now = Date.now();
-		if(this.m_lastPickAt_ != null && now - this.m_lastPickAt_ < 600) {
-			return;
-		}
-		var p = this.main_l_.globalToLocal(new openfl_geom_Point(sx,sy));
-		var lx = p.x - this.choose_.get_x();
-		var ly = p.y - this.choose_.get_y();
-		var _g = 0;
-		while(_g < 4) {
-			var i = _g++;
-			var btn = this.choose_.getChildByName("button_start_" + i + "_");
-			if(btn == null) {
-				continue;
-			}
-			var bx = btn.get_x();
-			var by = btn.get_y();
-			var bw = btn.get_width();
-			var bh = btn.get_height();
-			if(lx >= bx && lx <= bx + bw && ly >= by && ly <= by + bh) {
-				this.m_lastPickAt_ = now;
-				this.OnStartCompany(i,btn);
-				return;
-			}
 		}
 	}
 	,ShowChooseWindow: function() {
@@ -114578,6 +114290,12 @@ ui_StartScr.prototype = $extend(GameScreen.prototype,{
 		var resize_data = iriysoft_helper_Fwh.CalcResizeData();
 		if(this.move_layout_ != null) {
 			this.move_layout_.resize(resize_data.width,resize_data.height);
+			// Four flags span 946 units around x=399 in the 800-unit layout.
+			var fit = Math.min(1,(resize_data.width - 20)/946);
+			if(this.choose_.get_scaleX() !== fit) this.choose_.set_y(300*(1-fit));
+			this.choose_.set_scaleX(fit);
+			this.choose_.set_scaleY(fit);
+			this.choose_.set_x(500 + 399*(1-fit));
 		}
 	}
 	,resize: function(new_width,new_height) {
@@ -114594,62 +114312,6 @@ ui_StartScr.prototype = $extend(GameScreen.prototype,{
 	,back_alpha_: null
 	,__class__: ui_StartScr
 });
-/* 选阵营兜底：DOM 层监听点击，坐标落在旗帜矩形内就直接选阵营（按钮下半部点不到） */
-(function(){
-	if(typeof document == "undefined") {
-		return;
-	}
-	document.addEventListener("mouseup",function(ev){
-		try {
-			var app = GameApp.instance();
-			if(app == null) {
-				return;
-			}
-			var top = app.screenManager.get_topState();
-			if(top == null || top.__class__ == null || top.__class__.__name__ !== "ui.StartScr") {
-				return;
-			}
-			if(top.choose_ == null || !top.choose_.get_visible()) {
-				return;
-			}
-			var canvas = document.querySelector("#openfl-content canvas");
-			if(canvas == null) {
-				canvas = document.querySelector("canvas");
-			}
-			if(canvas == null) {
-				return;
-			}
-			var r = canvas.getBoundingClientRect();
-			if(r.width <= 0 || r.height <= 0) {
-				return;
-			}
-			var stage = openfl_Lib.get_current().stage;
-			var sx = (ev.clientX - r.left) / r.width * stage.stageWidth;
-			var sy = (ev.clientY - r.top) / r.height * stage.stageHeight;
-			// 延后一拍：先让按钮自己的点击处理跑完（同一事件里同步执行），
-			// 若它已经把界面切走了，这里就不要再补一刀，否则会连开两次 ChangeScreen。
-			setTimeout(function(){
-				try {
-					var app2 = GameApp.instance();
-					if(app2 == null || app2.transitionOn) {
-						return;
-					}
-					var top2 = app2.screenManager.get_topState();
-					if(top2 == null || top2.__class__ == null || top2.__class__.__name__ !== "ui.StartScr") {
-						return;
-					}
-					if(top2.choose_ == null || !top2.choose_.get_visible()) {
-						return;
-					}
-					top2.OnChooseTapAt(sx,sy);
-				} catch(e2) {
-				}
-			},0);
-		} catch(e) {
-		}
-	},true);
-})();
-
 var ui_TutorialWnd = function(_refBattle,_levelID) {
 	if(_levelID == null) {
 		_levelID = 0;
@@ -114709,9 +114371,44 @@ ui_TutorialWnd.prototype = {
 		}
 		this.GotoAndStop(1);
 		iriysoft_helper_Fwh.GetChildC(this.ref_helpWindow,["mcPanel"]).addChild(this.m_mcTutoriatText);
-		// 绿旗(0)=初版瑞瓦迪斯帝国，教程直接用 screens_data 内置的帝国文案，
-		// 不再做公国口吻覆盖（docs 第九节）。
+		// Keep the portrait inside the 800-unit stage. The arrows remain anchored to the map.
+		this.ref_helpWindow.getChildByName("butAvatar").set_x(65);
+		this.applyCompanyTextOverride();
 		this.hideArrowsForEmpire();
+	}
+	,applyCompanyTextOverride: function() {
+		var empire = GameApp.gm_ctx_.company_id == 3;
+		var override = {
+			"_1": "公爵大人！邻近的要塞被亡灵夺走了！\r我们必须保卫公国的神圣城堡\r\r请点击城堡\r"
+			,"_2": "训练有素的公国军队已经准备就绪\r点击按钮来招募您的第一批部队。"
+			,"_4": "亡灵部队正在行进，公爵大人！\r\r拖动公国战士的图标去攻击他们！\r"
+			,"_5": "万岁！我们恢复了秩序，公爵大人\r现在您会持续获得金币。用它来招募卫兵和弓箭手\r\r不幸的是，一座城堡无法供养超过 2 支小队。\r但如果您夺下这座城镇，您就能招募更多小队。\r"
+			,"_6": "这是一场辉煌的战斗，公爵大人！\r现在最好让您的部队在城镇中停留一段时间，以便他们 \r恢复城镇并补充小队兵力。\r\r之后，把敌人从北方的城堡中赶出去。\r"
+		};
+		if(this.m_levelID == 2) {
+			override = {
+				"_1": empire ? "皇帝陛下，部落占据了北方的城堡。我们的营地需要更多补给。\r\r点击建造点，建造坟地。" : "公爵大人，部落占据了北方的城堡。我们的营地需要更多补给。\r\r点击建造点，建造农场。",
+				"_4": "建议集结至少两支小队。\r拖动选择框，框住多支小队的图标即可同时选中它们。",
+				"_5": empire ? "在战场上竖起亵渎之旗，治愈附近的亡灵军队。" : "在战场上竖起祝圣之旗，治愈附近的友军。",
+				"_7": empire ? "皇帝陛下，魔法塔能为终极法术充能。\r点击墓穴召唤，将敌军转化为亡灵！" : "公爵大人，魔法塔能为终极法术充能。\r点击终极法术，召唤主的化身！",
+				"_8": empire ? "墓穴召唤可以转化城外的敌军。继续进攻！" : "主的化身已经降临。带领军队夺回失地！",
+				"_9": "现在去夺取魔法塔！"
+			};
+		} else if(empire) {
+			override = {
+				"_5": "皇帝陛下，您现在可以用金币招募不死战士和不死弓手。",
+				"_6": "让军队在城镇中休整，随后夺取敌人的城堡。"
+			};
+		}
+		for(var i=0;i<this.m_mcTutoriatText.get_numChildren();i++) {
+			var step = this.m_mcTutoriatText.getChildAt(i);
+			var value = override[step.get_name()];
+			if(!value) continue;
+			for(var j=0;j<step.get_numChildren();j++) {
+				var field = step.getChildAt(j);
+				if(field.set_text) field.set_text(value);
+			}
+		}
 	}
 	,hideArrowsForEmpire: function() {
 		// 教程箭头是照公国(西利亚视角)关卡布局烘焙的：黑旗玩家(帝国)的出生
@@ -115300,7 +114997,6 @@ battle_ArmyStat.TREBUCHET_T1_B = new battle_ArmyStat("投石车",400,battle_Comb
 battle_ArmyStat.TREBUCHET_T1_E = new battle_ArmyStat("投石车",400,battle_CombotantRace.TheEmpire,1,15,25,50,200,100,50,20,200,2,"Mechanism;SplashDamage 25;SiegeWeapon 50",1,battle_unit_CombatUnitType.Siege,0.01,100,0,11,10);
 battle_ArmyStat.POISON_CATAPULT_T2_D = new battle_ArmyStat("毒性投石机",600,battle_CombotantRace.TheKhaganate,1,20,35,50,200,100,50,20,200,2,"Mechanism;SplashDamage 25;SiegeWeapon 50;Poisonous 2",2,battle_unit_CombatUnitType.Siege,0.3,50,0,11,10);
 battle_ArmyStat.POISON_CATAPULT_T2_E = new battle_ArmyStat("毒性投石机",600,battle_CombotantRace.TheEmpire,1,20,35,50,200,100,50,20,200,2,"Mechanism;SplashDamage 25;SiegeWeapon 50;Poisonous 2",2,battle_unit_CombatUnitType.Siege,0.3,50,0,11,10);
-battle_ArmyStat.TREBUCHET_T1_E = new battle_ArmyStat("投石车",400,battle_CombotantRace.TheEmpire,1,15,25,50,200,100,50,20,200,2,"Mechanism;SplashDamage 25;SiegeWeapon 50",1,battle_unit_CombatUnitType.Siege,0.01,100,0,11,10);
 battle_ArmyStat.MONKS_T1_W = new battle_ArmyStat("僧侣",65,battle_CombotantRace.Westaria,6,5,6,15,0,0,50,40,150,1,"DivinePresence 10",1,battle_unit_CombatUnitType.Magic,0.1,0,0,11,5);
 battle_ArmyStat.UNDYING_ASSASSINS_T1_E = new battle_ArmyStat("不死刺客",120,battle_CombotantRace.TheEmpire,3,6,12,15,0,0,50,40,150,1,"Undead;HorrificDash 8;Intimidiation 10",1,battle_unit_CombatUnitType.Magic,0.1,0,0,11,5);
 battle_ArmyStat.ASSASSINS_T1_D = new battle_ArmyStat("刺客",125,battle_CombotantRace.TheKhaganate,3,8,16,15,0,0,50,40,150,1,"HorrificDash 5;PoisonImmunity;Discipline",1,battle_unit_CombatUnitType.Magic,0.1,0,0,11,5);
@@ -115348,10 +115044,10 @@ battle_spell_SpellInfo.TYPE_SPELL = 0;
 battle_spell_SpellInfo.TYPE_BANNER = 1;
 battle_spell_SpellInfo.TYPE_ULTIMATE = 2;
 battle_spell_SpellInfo.m_allSpells = [];
-battle_spell_SpellInfo.LORDS_JUDGEMENT = new battle_spell_SpellInfo(0,1,"亡灵审判",battle_CombotantRace.Westaria,0,75,75,60,30,"降低所选区域敌人士气，并可能直接转化为友方单位");
-battle_spell_SpellInfo.BANNER_OF_CONSECRATION = new battle_spell_SpellInfo(1,2,"魂祭之旗",battle_CombotantRace.Westaria,1,50,75,14,12,"以亡灵之力治愈不死大军");
-battle_spell_SpellInfo.BANNER_OF_HEROISM = new battle_spell_SpellInfo(2,3,"亡灵召唤",battle_CombotantRace.Westaria,0,225,75,2,12,"随机召唤1到2队亡灵军队在指定区域");
-battle_spell_SpellInfo.SIGN_OF_THE_ADVENT = new battle_spell_SpellInfo(3,4,"墓穴召唤",battle_CombotantRace.Westaria,2,1,0,0,0,"将 1 至 3 个随机活体敌军转化为对应的亡灵单位");
+battle_spell_SpellInfo.LORDS_JUDGEMENT = new battle_spell_SpellInfo(0,1,"主的审判",battle_CombotantRace.Westaria,0,150,75,60,30,"以雷电伤害选定区域内的敌军");
+battle_spell_SpellInfo.BANNER_OF_CONSECRATION = new battle_spell_SpellInfo(1,2,"祝圣之旗",battle_CombotantRace.Westaria,1,50,75,10,12,"治愈并复活附近的友军");
+battle_spell_SpellInfo.BANNER_OF_HEROISM = new battle_spell_SpellInfo(2,3,"英勇之旗",battle_CombotantRace.Westaria,1,70,75,2,12,"使附近友军进入英勇状态，提升造成的伤害");
+battle_spell_SpellInfo.SIGN_OF_THE_ADVENT = new battle_spell_SpellInfo(3,4,"主的化身",battle_CombotantRace.Westaria,2,1,0,0,0,"召唤主的化身降临战场");
 battle_spell_SpellInfo.SUMMON_STONEWORMS = new battle_spell_SpellInfo(4,1,"召唤石虫",battle_CombotantRace.TheKhaganate,0,100,75,8,10,"石虫会对选定区域内的敌军造成伤害");
 battle_spell_SpellInfo.DISENTOMB = new battle_spell_SpellInfo(5,2,"破墓",battle_CombotantRace.TheKhaganate,0,150,75,3,0,"召唤一支不朽者小队");
 battle_spell_SpellInfo.BANNER_OF_BLOODLUST = new battle_spell_SpellInfo(6,3,"嗜血之旗",battle_CombotantRace.TheKhaganate,1,40,75,4,12,"提高己方部队造成的伤害");
@@ -115360,10 +115056,10 @@ battle_spell_SpellInfo.ICE_BLAST = new battle_spell_SpellInfo(8,1,"寒冰冲击"
 battle_spell_SpellInfo.FROST_ENCHANTMENT = new battle_spell_SpellInfo(9,2,"霜寒附魔",battle_CombotantRace.TheCult,0,150,75,25,10,"使选定区域内的己方小队获得短暂无上伤害并减少 25% 所受伤害");
 battle_spell_SpellInfo.BANNER_OF_LIBERATION = new battle_spell_SpellInfo(10,3,"解放之旗",battle_CombotantRace.TheCult,1,50,75,3,12,"保护附近的己方部队免受所有负面魔法效果");
 battle_spell_SpellInfo.GRAND_TRANSFORMATION = new battle_spell_SpellInfo(11,4,"大变革",battle_CombotantRace.TheCult,2,1,0,20,0,"摧毁敌方随机一半单位，并按数量给予法力与金币");
-battle_spell_SpellInfo.TERROR = new battle_spell_SpellInfo(12,1,"恐惧",battle_CombotantRace.TheEmpire,0,100,75,60,20,"恐吓敌军（使其陷入恐惧状态或解除其英勇状态）");
+battle_spell_SpellInfo.TERROR = new battle_spell_SpellInfo(12,1,"恐惧",battle_CombotantRace.TheEmpire,0,100,75,1,0,"使敌军陷入恐惧或解除其英勇状态");
 battle_spell_SpellInfo.RAISE_THE_DEAD = new battle_spell_SpellInfo(13,2,"死者复起",battle_CombotantRace.TheEmpire,0,250,75,1,0,"召唤亡灵步兵或亡灵射手");
-battle_spell_SpellInfo.BANNER_OF_DESECRATION = new battle_spell_SpellInfo(14,3,"亵渎之旗",battle_CombotantRace.TheEmpire,1,50,75,10,12,"治愈并复活你的亡灵单位");
-battle_spell_SpellInfo.CALL_OF_THE_GRAVE = new battle_spell_SpellInfo(15,4,"墓穴召唤",battle_CombotantRace.TheEmpire,2,1,0,2,0,"将 1 至 3 个随机活体敌军转化为对应的亡灵单位");
+battle_spell_SpellInfo.BANNER_OF_DESECRATION = new battle_spell_SpellInfo(14,3,"亵渎之旗",battle_CombotantRace.TheEmpire,1,75,75,10,12,"治愈并复活你的亡灵单位");
+battle_spell_SpellInfo.CALL_OF_THE_GRAVE = new battle_spell_SpellInfo(15,4,"墓穴召唤",battle_CombotantRace.TheEmpire,2,1,0,2,0,"将战场上的敌军小队转化为亡灵，条令可提高转化数量");
 
 battle_squad_UnitSet.UNIT_DIST = 14;
 battle_squad_UnitSet.FORMATION_3x3 = [new base_Position(0,0),new base_Position(0,14),new base_Position(0,-14.),new base_Position(-14.,0),new base_Position(-14.,14),new base_Position(-14.,-14.),new base_Position(-28.,0),new base_Position(-28.,14),new base_Position(-28.,-14.)];
@@ -117102,19 +116798,19 @@ metagame_Edict.W_REGULAR_TOURNAMENTS = new metagame_Edict("常规比武",[new me
 metagame_Edict.W_LEGION = new metagame_Edict("军团",[new metagame_EdictContent(0,2,"将步兵升级为军团步兵"),new metagame_EdictContent(16,15,"+15% 步兵生命值"),new metagame_EdictContent(16,30,"+30% 步兵生命值")],15);
 metagame_Edict.H_BLOODLUST = new metagame_Edict("嗜血-解锁嗜血之旗",[new metagame_EdictContent(17,1,"解锁嗜血之旗"),new metagame_EdictContent(18,25,"对要塞伤害 +25%"),new metagame_EdictContent(18,50,"对要塞伤害 +50%")],0,0);
 metagame_Edict.H_DECLARATION_OF_WAR = new metagame_Edict("宣战令-解锁基础部队",[new metagame_EdictContent(0,0,"解锁基础部队"),new metagame_EdictContent(19,10,"部队移动速度 +10%"),new metagame_EdictContent(19,20,"部队移动速度 +20%")],0,0);
-metagame_Edict.H_SPEEKING_WHIT_ANIMALS = new metagame_Edict("与兽沟通-解锁诱捕石蠕虫法术",[new metagame_EdictContent(20,1,"解锁诱捕石蠕虫法术"),new metagame_EdictContent(21,1,"+1 条蠕虫（延长诱捕石蠕虫）"),new metagame_EdictContent(21,2,"+2 条蠕虫（延长诱捕石蠕虫）")],4);
+metagame_Edict.H_SPEEKING_WHIT_ANIMALS = new metagame_Edict("与兽沟通-解锁召唤石虫",[new metagame_EdictContent(20,1,"解锁召唤石虫"),new metagame_EdictContent(21,1,"+1 条蠕虫（延长召唤石虫）"),new metagame_EdictContent(21,2,"+2 条蠕虫（延长召唤石虫）")],4);
 metagame_Edict.H_3_DAYS_TO_PLUNDER = new metagame_Edict("三日劫掠-游牧者升级为骑射者",[new metagame_EdictContent(1,1,"将游牧者升级为骑射者"),new metagame_EdictContent(22,75,"占领要塞 +75 金币"),new metagame_EdictContent(22,150,"占领要塞 +150 金币")],4);
 metagame_Edict.H_RAID_THE_TOMBS = new metagame_Edict("掠夺古墓-战士升级为不朽者",[new metagame_EdictContent(0,1,"将战士升级为不朽者"),new metagame_EdictContent(23,1,"不朽者小队 +1 单位"),new metagame_EdictContent(23,2,"不朽者小队 +2 单位")],8);
 metagame_Edict.H_POISONS_RESEARCH = new metagame_Edict("毒素研究-猎人升级为蛇毒弓手",[new metagame_EdictContent(2,1,"将猎人升级为蛇毒弓手"),new metagame_EdictContent(24,1,"毒伤害 +1"),new metagame_EdictContent(24,2,"毒伤害 +2")],8);
-metagame_Edict.H_DARK_TEACHING = new metagame_Edict("黑暗教义-解锁亡魂出土",[new metagame_EdictContent(25,1,"解锁亡魂出土"),new metagame_EdictContent(26,3,"小队阵亡时终极技能充能 +3%"),new metagame_EdictContent(26,6,"小队阵亡时终极技能充能 +6%")],12);
+metagame_Edict.H_DARK_TEACHING = new metagame_Edict("黑暗教义-解锁破墓",[new metagame_EdictContent(25,1,"解锁破墓"),new metagame_EdictContent(26,3,"小队阵亡时终极技能充能 +3%"),new metagame_EdictContent(26,6,"小队阵亡时终极技能充能 +6%")],12);
 metagame_Edict.H_DREADFUL_MACHINERY = new metagame_Edict("恐怖机械-投石车升级为毒性投石机",[new metagame_EdictContent(3,1,"将投石车升级为毒性投石机"),new metagame_EdictContent(27,50,"攻城武器移动速度 +50%"),new metagame_EdictContent(27,100,"攻城武器移动速度 +100%")],12);
 metagame_Edict.H_NECROPOLIS_EXCAVATIONS = new metagame_Edict("死城发掘-骑兵升级为远古骑士",[new metagame_EdictContent(1,2,"将骑兵升级为远古骑士"),new metagame_EdictContent(28,-7,"亡灵部队费用 -7%"),new metagame_EdictContent(28,-15,"亡灵部队费用 -15%")],16);
 
-metagame_Edict.I_ARCANE_FROST = new metagame_Edict("奥术寒霜-解锁冰冻",[new metagame_EdictContent(29,1,"解锁寒冰冲击"),new metagame_EdictContent(30,1,"冻结时长 +1 秒"),new metagame_EdictContent(30,2,"冻结时长 +2 秒")],0,0);
+metagame_Edict.I_ARCANE_FROST = new metagame_Edict("奥术寒霜-寒冰冲击",[new metagame_EdictContent(29,1,"解锁寒冰冲击"),new metagame_EdictContent(30,1,"冻结时长 +1 秒"),new metagame_EdictContent(30,2,"冻结时长 +2 秒")],0,0);
 metagame_Edict.I_DECLARATION_OF_INDEPENDENCE = new metagame_Edict("独立宣言-解锁基础部队",[new metagame_EdictContent(0,0,"解锁基础部队"),new metagame_EdictContent(31,-15,"农场、矿场、方尖碑费用 -15%"),new metagame_EdictContent(31,-30,"农场、矿场、方尖碑费用 -30%")],0,0);
 metagame_Edict.I_ARTISIANS_GUILD = new metagame_Edict("工匠行会-枪匠升级为机械枪兵",[new metagame_EdictContent(2,1,"将枪械师升级为机械枪兵"),new metagame_EdictContent(32,5,"机械单位暴击率 +5%"),new metagame_EdictContent(32,10,"机械单位暴击率 +10%")],4);
 metagame_Edict.I_REBEL_ARMY = new metagame_Edict("反叛军-反叛者升级为冰霜战士",[new metagame_EdictContent(0,1,"将反叛者升级为重装战士"),new metagame_EdictContent(33,7,"步兵冻结概率 +7%"),new metagame_EdictContent(33,15,"步兵冻结概率 +15%")],4);
-metagame_Edict.I_MAGIC_LIBRARY = new metagame_Edict("魔法图书馆,-解锁霜附魔",[new metagame_EdictContent(34,1,"解锁霜附魔"),new metagame_EdictContent(35,-10,"法术消耗 -10%"),new metagame_EdictContent(35,-20,"法术消耗 -20%")],8);
+metagame_Edict.I_MAGIC_LIBRARY = new metagame_Edict("魔法图书馆-解锁霜寒附魔",[new metagame_EdictContent(34,1,"解锁霜寒附魔"),new metagame_EdictContent(35,-10,"法术消耗 -10%"),new metagame_EdictContent(35,-20,"法术消耗 -20%")],8);
 metagame_Edict.I_LIBERATION_ARMY = new metagame_Edict("解放军魂-解锁解放之旗",[new metagame_EdictContent(36,1,"解锁解放之旗"),new metagame_EdictContent(37,15,"小队获得经验速度 +15%"),new metagame_EdictContent(37,30,"小队获得经验速度 +30%")],8);
 metagame_Edict.I_MAGIC_ACADEMY = new metagame_Edict("魔法学院-侍祭升级为巫师",[new metagame_EdictContent(4,1,"将侍祭升级为巫师"),new metagame_EdictContent(38,1,"魔塔提供 +1 金币/补给/法力"),new metagame_EdictContent(38,2,"魔塔提供 +2 金币/补给/法力")],12);
 metagame_Edict.I_BREAK_IN_THE_REPTILES = new metagame_Edict("驯化巨蜥-枪骑兵升级为龙枪兵",[new metagame_EdictContent(1,1,"将枪骑兵升级为龙枪兵"),new metagame_EdictContent(39,10,"骑兵生命值 +10%"),new metagame_EdictContent(39,20,"骑兵生命值 +20%")],12);
@@ -117127,7 +116823,7 @@ metagame_Edict.E_THE_ZEALOTS_ORDER = new metagame_Edict("死影法则",[new meta
 metagame_Edict.E_MECHANICS_RESEARCH = new metagame_Edict("亡械典籍",[new metagame_EdictContent(2,1,"将不死弓手转化为骷髅射手"),new metagame_EdictContent(13,7,"弓箭 / 攻城武器伤害 +7%"),new metagame_EdictContent(13,15,"弓箭 / 攻城武器伤害 +15%")],8);
 metagame_Edict.E_HEROIC_EPOS = new metagame_Edict("亡者集结",[new metagame_EdictContent(3,1,"将投石车转化为毒性投石机"),new metagame_EdictContent(15,7,"部队基础士气 +7%"),new metagame_EdictContent(15,15,"部队基础士气 +15%")],12);
 metagame_Edict.E_REGULAR_TOURNAMENTS = new metagame_Edict("暗影试炼",[new metagame_EdictContent(1,1,"将不死骑兵堕化为地狱战骑"),new metagame_EdictContent(48,15,"攻击附带生命吸取 +15%"),new metagame_EdictContent(7,50,"骑兵冲锋伤害 +50%")],12);
-metagame_Edict.E_LEGION = new metagame_Edict("帝国之怒",[new metagame_EdictContent(44,3,"墓穴召唤最多可转化 4 个敌军"),new metagame_EdictContent(45,8,"所有亡灵单位攻击伤害 +8%"),new metagame_EdictContent(46,8,"所有亡灵单位成本 -8%")],16);
+metagame_Edict.E_LEGION = new metagame_Edict("帝国之怒",[new metagame_EdictContent(44,2,"墓穴召唤最多可转化 4 个敌军"),new metagame_EdictContent(45,8,"所有亡灵单位攻击伤害 +8%"),new metagame_EdictContent(46,8,"所有亡灵单位成本 -8%")],16);
 
 motion_actuators_SimpleActuator.actuators = [];
 motion_actuators_SimpleActuator.actuatorsLength = 0;
@@ -118278,8 +117974,10 @@ TK.activate = function (cfg) {
   TK.matchConfig = cfg; TK.active = true; TK.ready = false;
   setTimeout(function () {
     try {
+      if (TK.matchConfig !== cfg) return;
       var custom = cfg.levelId >= TK.CUSTOM_MAP_BASE;
-      if (custom && cfg.mapDef) { cfg.mapDef.id = cfg.levelId; TK.test.registerCustomMap(cfg.mapDef); }
+      // The room's map supersedes a cached local definition with the same id.
+      if (custom && cfg.mapDef) TK.test.registerCustomMap(cfg.mapDef, cfg.levelId);
       var campId, levelNum;
       if (custom) {
         var cdef = TK.customMaps[cfg.levelId];
@@ -118301,7 +117999,7 @@ TK.activate = function (cfg) {
       if (cfg.companyXp != null) TK.test.alignCompanyXp(cfg.companyXp);
       // a custom battle must not move the campaign's level pointer
       var savedCur = null;
-      try { savedCur = prof.selectedCompany().get_curLevel(); } catch (e) { }
+      try { savedCur = prof.selectedCompany().curLevel(); } catch (e) { }
       GameApp.instance().CreateBattleScr(levelNum);
       if (custom && savedCur != null) { try { prof.selectedCompany().set_curLevel(savedCur); } catch (e) { } }
     } catch (e) { console.error('[TakeoverNet] deep start failed', e); TK.active = false; }
@@ -118361,6 +118059,7 @@ BattleScrProto.initBattleBlock = function () {
   // page hosting seat 'p1' (host) / 'p2' (guest) takes that combatant, cpu
   // seats stay AI-driven (see the updateCpuCombotantLogic patch below)
   var seats = TK.normalizeSeats(TK.matchConfig && TK.matchConfig.seats, roster.length);
+  if (TK.matchConfig && TK.matchConfig.preview && customDef) seats = roster.map(function (_,i) { return i ? 'cpu' : 'p1'; });
   // this page's human seat: p<clientIndex+1> (join order, server-normalized);
   // team 1 without clientIndex = legacy 2-player guest
   var ci = (TK.matchConfig && TK.matchConfig.clientIndex != null)
@@ -118385,13 +118084,26 @@ BattleScrProto.initBattleBlock = function () {
   TK.level.lockAI = seats.indexOf('cpu') < 0;   // lock unless a seat is CPU-driven
   TK.cpuSeatIdx = seats.reduce(function (acc, s2, i) { if (s2 === 'cpu') acc.push(i); return acc; }, []);
   // the tutorial normally unlocks the player's spells; net battles skip the
-  // tutorial, so unlock explicitly. The mirrored enemy combotant usually has
-  // NO spells configured — lend the canonical set from the other combatant
-  // (derived from the same shared company data on both pages).
+  // tutorial, so unlock explicitly. A fresh profile only has some spell slots
+  // unlocked (spells unlock via edicts), and a net match must NOT borrow the
+  // other side's spells — that lets faction A cast faction B's spells/icons.
+  // Rebuild the player's THREE spells from its OWN race instead.
   try {
     var spells = TK.level.player().getSpells();
-    var usable = spells ? spells.filter(function (s) { return s != null; }).length : 0;
-    if (!usable) {
+    var own = TK.level.player();
+    var ownList = battle_CombotantData.getSpellInfoList(own.getRace());
+    if (ownList != null) {
+      var ownSpells = [];
+      for (var si = 0; si < 3; si++) {
+        ownSpells.push(ownList[si] != null ? new battle_spell_SpellData(ownList[si], own.bonuses) : null);
+      }
+      if (ownSpells.filter(function (s) { return s != null; }).length) {
+        spells = ownSpells;
+        TK.level.player().__setSpells(spells);
+      }
+    }
+    if (!spells || !spells.filter(function (s) { return s != null; }).length) {
+      // 极少数没有法术的阵营（无主/土匪）：才退回另一边，保证至少能打
       var other = TK.level.m_def.enemyPlayers[0];
       var otherSpells = other && other.getSpells ? other.getSpells() : null;
       if (otherSpells && otherSpells.filter(function (s) { return s != null; }).length) {
@@ -118573,37 +118285,80 @@ TK.__COLOR_OF_RACE = { 1: 'purple', 2: 'green', 3: 'red', 4: 'blue' };
 TK.__NODE_TYPE = { empty: 'EmptyNodeClass', chest: 'NodeChestClass', build: 'NodeBuildHereClass', ogre: 'NodeDefenderOgreClass',
   camp: 'NodeCamp', castle: 'NodeCastle', tower: 'NodeMageTower', town: 'NodeTown' };
 
-TK.test.registerCustomMap = function (def) {
+TK.campaignRace = function (camp) {
+  return [TK.__RACE.WESTARIA, TK.__RACE.KHAGANATE, TK.__RACE.CULT, TK.__RACE.EMPIRE][camp | 0] || TK.__RACE.WESTARIA;
+};
+TK.mapRoster = function (def) {
+  var roster = [TK.campaignRace(def.camp)];
+  [1, 2, 3, 4].forEach(function (race) {
+    if (race !== roster[0] && (def.nodes || []).some(function (n) {
+      return /^(camp|castle|tower|town)$/.test(n.type) && TK.__RACE_OF_COLOR[n.color] === race;
+    })) roster.push(race);
+  });
+  if (roster.length < 2 && def.enemyRace && def.enemyRace !== roster[0]) roster.push(def.enemyRace);
+  return roster;
+};
+// Read the same terrain geometry as the battle, without starting a preview.
+TK.test.mapBlueprint = function (level) {
+  if (!Number.isInteger(level) || level < 1 || level > 30) return null;
+  var raw = Hlp.FindInBattleData('Level' + level + 'Class');
+  var markers = Hlp.FindInBattleData('Level' + level + 'GraphMarkersClass');
+  if (!raw || !markers) return null;
+  var tiles = [], bases = [];
+  raw.childs.forEach(function (layer) {
+    if (!/^mcArea\d+$/.test(layer.name)) return;
+    layer.childs.forEach(function (tile) {
+      if (tile.class_name !== 'Tile') return;
+      tiles.push([layer.matrix_tx + tile.matrix_tx, layer.matrix_ty + tile.matrix_ty,
+        Math.abs(tile.matrix_a), Math.abs(tile.matrix_d), +layer.name.slice(6)]);
+    });
+  });
+  markers.childs.forEach(function (marker) {
+    if (!/^Node(Castle|Town|Camp|MageTower)/.test(marker.class_name)) return;
+    bases.push({ x:Math.round(marker.matrix_tx), y:Math.round(marker.matrix_ty), loc:parseInt(marker.name.slice(1),10) });
+  });
+  return { tiles:tiles, bases:bases };
+};
+
+
+TK.test.registerCustomMap = function (def, roomId) {
   if (!def || typeof def !== 'object') throw new Error('bad mapDef');
   def = JSON.parse(JSON.stringify(def));
-  if (def.id == null) def.id = TK.CUSTOM_MAP_BASE;
-  while (TK.customMaps[def.id] != null && TK.customMaps[def.id] !== def) def.id++;
+  if (roomId != null) def.id = roomId;
+  else {
+    if (def.id == null) def.id = TK.CUSTOM_MAP_BASE;
+    while (TK.customMaps[def.id] != null) def.id++;
+  }
   def.baseLevel = Math.max(1, Math.min(30, (def.baseLevel | 0) || 19));
   def.camp = def.camp != null ? (def.camp | 0) : Math.floor((def.baseLevel - 1) / 10);
   def.enemyRace = def.enemyRace != null ? (def.enemyRace | 0) : TK.__RACE.KHAGANATE;
-  var playerRace = [0, TK.__RACE.WESTARIA, TK.__RACE.KHAGANATE, TK.__RACE.CULT][def.camp + 1] || TK.__RACE.WESTARIA;
   var enemyColor = TK.__COLOR_OF_RACE[def.enemyRace] || 'red';
   def.nodes = (def.nodes || []).map(function (n, i) {
     // every marker color maps to a roster faction — the roster below grows to
     // cover whichever colors the map uses (multi-faction melee)
     var color = TK.__RACE_OF_COLOR[n.color] != null ? n.color : enemyColor;
     var id = +n.id > 0 ? +n.id : (i + 1) * 10;
-    return { id: ('00' + id).slice(-3), x: +n.x || 0, y: +n.y || 0,
-      type: TK.__NODE_TYPE[n.type] != null ? n.type : 'empty', color: color, loc: (n.loc | 0) || 1 };
+    if (!Number.isInteger(id) || id > 999) throw new Error('地图节点编号无效');
+    return { id: String(id).padStart(3,'0'), x: +n.x || 0, y: +n.y || 0,
+      type: TK.__NODE_TYPE[n.type] != null ? n.type : 'empty', color: color, loc: n.loc == null ? 1 : (n.loc | 0) };
   });
   // roster: race per faction — the campaign side first, then every further
   // node color in fixed order (deterministic across pages)
-  def.roster = [playerRace];
-  [TK.__RACE.EMPIRE, TK.__RACE.WESTARIA, TK.__RACE.KHAGANATE, TK.__RACE.CULT].forEach(function (r) {
-    if (r !== playerRace && def.roster.indexOf(r) < 0) {
-      var col = TK.__COLOR_OF_RACE[r];
-      if (def.nodes.some(function (n) { return n.color === col; })) def.roster.push(r);
-    }
+  def.roster = TK.mapRoster(def);
+  // Both the numeric editor ids and older string endpoints reference
+  // the parser's three-digit marker ids. Never truncate an id into a collision.
+  var ids = new Set(def.nodes.map(function (n) { return n.id; }));
+  if (ids.size !== def.nodes.length) throw new Error('地图节点编号重复');
+  var seen = new Set(), edges = [];
+  (def.edges || []).forEach(function (e) {
+    if (!Array.isArray(e) || e.length !== 2) return;
+    var a = String(+e[0]).padStart(3, '0'), b = String(+e[1]).padStart(3, '0');
+    var key = a < b ? a + '-' + b : b + '-' + a;
+    if (a === b || !ids.has(a) || !ids.has(b) || seen.has(key)) return;
+    seen.add(key);
+    edges.push([a,b]);
   });
-  if (def.roster.length < 2) def.roster.push(def.enemyRace);
-  var ids = {};
-  def.nodes.forEach(function (n) { ids[n.id] = true; });
-  def.edges = (def.edges || []).filter(function (e) { return e && ids[e[0]] && ids[e[1]] && e[0] !== e[1]; });
+  def.edges = edges;
   TK.customMaps[def.id] = def;
   return def.id;
 };
@@ -118620,17 +118375,44 @@ TK.customMarkerContainer = function (def) {
       set_x: function (v) { x = v; }, set_y: function (v) { y = v; },
       localToGlobal: function () { return { x: x, y: y }; } };
   };
+  // The editor writes loc:1 for every marker. Each capturable stronghold
+  // needs its own logical territory, even when the terrain has fewer layers.
+  var bases = def.nodes.filter(function (n) { return /^(camp|castle|tower|town)$/.test(n.type); });
+  function territory(x, y, loc, color) {
+    var best = 0, score = Infinity;
+    bases.forEach(function (base, i) {
+      // Preserve explicit links. Break ambiguous ties by color, distance,
+      // then map order so every client picks the same owner.
+      var rank = (base.loc === loc ? 0 : 2) + (color && base.color !== color ? 1 : 0);
+      var d = rank * 1e9 + (base.x - x) ** 2 + (base.y - y) ** 2;
+      if (d < score) { score = d; best = i; }
+    });
+    return best;
+  }
+  var terrain = [], original = origFromLevelsC('Level' + def.baseLevel + 'GraphMarkersClass');
+  for (var j = 0; j < original.get_numChildren(); j++) {
+    var marker = original.getChildAt(j);
+    if (!level_FKeyNodeContentView.checkIsKeyNodeMarker(marker)) continue;
+    var p = level_LevelVisual.getPosition(marker);
+    var id = parseInt(marker.get_name().slice(1), 10);
+    terrain[id] = territory(p.x, p.y / 2, id);
+  }
   def.nodes.forEach(function (n) {
     var cls = TK.__NODE_TYPE[n.type] || TK.__NODE_TYPE.empty;
     if (/^(NodeCamp|NodeCastle|NodeMageTower|NodeTown)$/.test(cls)) {
       cls += (TK.__COLOR_SUFFIX[TK.__RACE_OF_COLOR[n.color]] || 'Red') + 'Class';
     }
-    kids.push(mk('l' + ('0' + n.loc).slice(-2) + 'nd_' + n.id, cls, n.x, n.y));
+    var area = bases.indexOf(n);
+    if (area < 0) area = territory(n.x, n.y, n.loc, n.color);
+    var marker = mk('l' + ('0' + area).slice(-2) + 'nd_' + n.id, cls, n.x, n.y);
+    marker.territory = area;
+    kids.push(marker);
   });
   (def.edges || []).forEach(function (e) {
     kids.push(mk('ed_' + e[0] + '_' + e[1], 'Edge', 0, 0));
   });
   return {
+    terrainSources: terrain,
     get_numChildren: function () { return kids.length; },
     getChildAt: function (i) { return kids[i]; },
   };
@@ -118701,7 +118483,7 @@ TK.test.ctx = function () { return GameApp.gm_ctx_; };
 // needing a running battle (createEnemyPlayers burns the shared combatant
 // counter, so restore it like getLevelSides does)
 // 阵营纹章帧映射（CrestSet 动画帧）：race _hx_index -> 帧号
-// 实测帧序: 1=空 2=部落红兽首 3=教会蓝龙 4=公国绿盾；帝国=4+黑钟覆盖(902)
+// Native crest order: duchy, horde, cult, empire.
 TK.test.crestFrame = function (raceIdx) {
   return data_CompanyInfo.getCrestFrameNum({ _hx_index: raceIdx });
 };
@@ -118733,8 +118515,8 @@ TK.test.getLevelSeats = function (levelId) {
     if (levelId >= TK.CUSTOM_MAP_BASE) {
       var d = TK.test.getCustomMapDef(levelId);
       if (d) {
-        var roster = d.roster && d.roster.length ? d.roster : [d.camp, d.enemyRace];
-        roster.forEach(function (r, i) { out.push({ idx: i, name: TK.__RACE_NAME[r] || ('阵营' + i) }); });
+        var roster = TK.mapRoster(d);
+        roster.forEach(function (r, i) { out.push({ idx: i, race: r, name: TK.__RACE_NAME[r] || ('阵营' + i) }); });
       }
       return out;
     }
@@ -118745,7 +118527,7 @@ TK.test.getLevelSeats = function (levelId) {
     var races = [data_CompanyInfo.create(cid).getRace()];
     li.createEnemyPlayers().forEach(function (c) { races.push(c.getRace()); });
     if (counters) { if (saved === undefined) delete counters.h['cmbtnt']; else counters.h['cmbtnt'] = saved; }
-    races.forEach(function (r, i) { out.push({ idx: i, name: TK.__RACE_NAME[r._hx_index] || ('阵营' + i) }); });
+    races.forEach(function (r, i) { out.push({ idx: i, race: r._hx_index, name: TK.__RACE_NAME[r._hx_index] || ('阵营' + i) }); });
   } catch (e) { }
   return out;
 };
@@ -118894,6 +118676,7 @@ TK._wireCapture = function () {
       ? { k: 'spell', id: sd.id, x: sd.position.x, y: sd.position.y } : null;
     if (cmd && TK.lockstep.inMatch) { TK.lockstep.pendingLocal.push(cmd); return; }
     var r = orig.apply(self, a);
+    if (r === false) { return r; }            // 施放未成立（费用不足/非法目标），不上报指令
     if (cmd && TK.hooks.onCommand) TK.hooks.onCommand(cmd);
     return r;
   });
@@ -119062,7 +118845,9 @@ TK.stateHashParts = function () {
     res.push(race + TK.descKey(c.description) + '|' + Math.round(c.getGold()) + '/' + Math.round(c.getMana()));
   });
   res.sort();
-  return nodes.concat(sq, res);
+  var parts = nodes.concat(sq, res);
+  if (TK.lockstep.inMatch) parts.push('clock:' + TK.lockstep.rate + ':' + TK.lockstep.simStep);
+  return parts;
 };
 
 TK.stateHash = function () {
@@ -119070,7 +118855,7 @@ TK.stateHash = function () {
 };
 
 TK.lockstep = {
-  inMatch: false, frame: 0, acc: 0,
+  inMatch: false, frame: 0, acc: 0, rate: 1, simStep: 0,
   pendingLocal: [], sentForFrame: -1,
   batches: new Map(),
   myId: 'A', desynced: false, stallSince: null,
@@ -119078,8 +118863,18 @@ TK.lockstep = {
   onSendTick: null, onSendHash: null,
 };
 
+// Network speed is a shared setting. A click requests an absolute rate;
+// the HUD changes only when all clients receive the same input batch.
+var origSpeed = hud_GamePanel.prototype.OnSpeed;
+hud_GamePanel.prototype.OnSpeed = function (button) {
+  var L = TK.lockstep;
+  if (!L.inMatch) return origSpeed.call(this, button);
+  if (TK.active && TK.ready) L.pendingLocal.push({ k:'speed', rate:L.rate === 1 ? 2 : 1 });
+};
+
 TK.lockstep.start = function (seed, myId) {
   var L = TK.lockstep;
+  L.rate = 1; L.simStep = 0; L.execFrame = null;
   L.inMatch = true; L.frame = 0; L.acc = 0;
   L.pendingLocal = []; L.sentForFrame = -1; L.batches = new Map();
   L.myId = myId; L.desynced = false; L.stallSince = null;
@@ -119128,7 +118923,7 @@ TK.lockstep.onFrame = function (realDt) {       // returns steps executed (0 = s
   if (!L.inMatch) return null;
   L.acc += Math.min(realDt, 0.25);
   var steps = 0;
-  while (L.acc >= TK_TICK && steps < 3) {
+  while (L.inMatch && L.acc >= TK_TICK && steps < 3) {
     var next = L.frame + 1;
     if (L.sentForFrame < next) {
       L.sentForFrame = next;
@@ -119153,19 +118948,34 @@ TK._execFrame = function (frame, batch) {
     // since the previous frame — that count differs between pages (mouse
     // position, audio state) and used to shift the stream into divergence
     L.rng = TK._mulberry32((L.seed ^ Math.imul(frame, 0x9E3779B9)) >>> 0);
+    var rate = L.rate;
     var ids = Object.keys(batch).sort();
     for (var i = 0; i < ids.length; i++) {
       var side = ids[i] === L.myId ? 'local' : 'remote';
       var acts = batch[ids[i]] || [];
-      for (var j = 0; j < acts.length; j++) window.TKCmd.apply(TK.level, acts[j], side);
+      for (var j = 0; j < acts.length; j++) {
+        var cmd = acts[j];
+        if (cmd && cmd.k === 'speed') {
+          if (cmd.rate === 1 || cmd.rate === 2) rate = cmd.rate;
+        } else window.TKCmd.apply(TK.level, cmd, side);
+      }
     }
   } finally { TK.applyingRemote = false; }
+  if (rate !== L.rate) {
+    L.rate = rate;
+    var button = UiCreator.Find(ui_BattleScr.scr(), 'button_speed_');
+    iriysoft_helper_Fwh.ButtonSetVisible(button, '_speed_1', rate === 1);
+    iriysoft_helper_Fwh.ButtonSetVisible(button, '_speed_2', rate === 2);
+  }
   L.execFrame = frame;
-  // frame stream for everything between here and the sim segment (hud,
-  // controllers, effects); the sim segment reseeds again at
-  // level_LevelData.update so its stream is render-independent
-  L.rng = TK._mulberry32((L.seed ^ Math.imul(frame, 0x85EBCA6B)) >>> 0);
-  TK._origProcessScreen.call(TK.battleScr, TK_TICK);
+  // Replay inputs once per network frame, then run one or two 50 ms steps.
+  // Distinct step seeds keep combat independent of local rendering and audio.
+  for (var sub = 0; sub < L.rate; sub++) {
+    if (sub && (!TK.active || !L.inMatch)) break;
+    L.simStep++;
+    L.rng = TK._mulberry32((L.seed ^ Math.imul(L.simStep, 0x85EBCA6B)) >>> 0);
+    TK._origProcessScreen.call(TK.battleScr, TK_TICK);
+  }
   L.frame = frame;
   if (frame % TK_HASH_EVERY === 0) {
     var h = TK.stateHash();
@@ -119190,7 +119000,7 @@ level_LevelData.prototype.update = function (_timeElapsed) {
   var L = TK.lockstep;
   if (TK.active && L.inMatch) {
     if (_timeElapsed === 0) return;
-    L.rng = TK._mulberry32((L.seed ^ Math.imul((L.execFrame || 0) + 1, 0x85EBCA6B)) >>> 0);
+    L.rng = TK._mulberry32((L.seed ^ Math.imul(L.simStep + 1, 0x85EBCA6B)) >>> 0);
   }
   return origLevelDataUpdate.call(this, _timeElapsed);
 };
@@ -119218,9 +119028,11 @@ TK._driveLockstep = function () {
   var now = Date.now();
   var dt = TK._lastDriveAt ? Math.min((now - TK._lastDriveAt) / 1000, 0.25) : 0;
   TK._lastDriveAt = now;
-  TK.lockstep.onFrame(dt);
+  var advanced = TK.lockstep.onFrame(dt);
   var L = TK.lockstep;
-  var stalled = !L.batches.has(L.frame + 1);
+  // The next batch is normally absent right after a successful step.
+  // Time only a request that has actually been sent and is still unanswered.
+  var stalled = !advanced && L.sentForFrame === L.frame + 1 && !L.batches.has(L.frame + 1);
   if (stalled) { if (!L.stallSince) L.stallSince = now; } else { L.stallSince = null; }
   TK._stallNotice(stalled && now - (L.stallSince || now) > 500);
 };
@@ -119375,7 +119187,7 @@ TK.test.getLevelList = function () {
     // dropdown must show the host's selection
     var seen = {};
     var addCm = function (d) {
-      if (d && d.name && d.id != null && !seen[d.id]) { seen[d.id] = 1; out.push({ id: d.id, name: '自定义·' + d.name }); }
+      if (d && d.name && d.id != null && !seen[d.id]) { seen[d.id] = 1; out.push({ id: d.id, name: '自定义·' + d.name, draftOnly: !!d.draftOnly }); }
     };
     var cm = JSON.parse(localStorage.getItem('tk-custom-maps') || '{}');
     Object.keys(cm).sort(function (a, b) { return (+a) - (+b); }).forEach(function (k) { addCm(cm[k]); });
@@ -119398,9 +119210,9 @@ TK.test.getLevelSides = function (levelId) {
         d = cm[levelId];
       }
       if (d) {
-        var pr = [0, TK.__RACE.WESTARIA, TK.__RACE.KHAGANATE, TK.__RACE.CULT][((d.camp | 0) + 1)] || TK.__RACE.WESTARIA;
-        out[0].name = TK.__RACE_NAME[pr] || out[0].name;
-        out[1].name = TK.__RACE_NAME[d.enemyRace] || out[1].name;
+        var roster = TK.mapRoster(d);
+        out[0].name = TK.__RACE_NAME[roster[0]] || out[0].name;
+        out[1].name = TK.__RACE_NAME[roster[1]] || out[1].name;
       }
       return out;
     }
@@ -119422,6 +119234,8 @@ TK.test.getLevelSides = function (levelId) {
 };
 
 } catch (e) { console.warn('[TakeoverNet] bridge disabled:', e); } })();
+
+
 
 
 
